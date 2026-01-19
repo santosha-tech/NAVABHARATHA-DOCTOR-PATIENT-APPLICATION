@@ -1,0 +1,59 @@
+{
+  "expo": {
+    "name": "TokensBoy Doctor",
+    "description": "TokensBoy Doctor App",
+    "slug": "tokensboy-doctor",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/navabharatha_logo.png",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.tokensboy.doctor",
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.VIBRATE",
+        "android.permission.RECEIVE_BOOT_COMPLETED"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/navabharatha_logo.png",
+        "backgroundColor": "#ffffff"
+      }
+    },
+    "web": {
+      "favicon": "./assets/navabharatha_logo.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "5310168e-c8b1-4f86-b5ec-eba37a936075"
+      }
+    },
+    "plugins": [
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#ffffff"
+        }
+      ]
+    ],
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/5310168e-c8b1-4f86-b5ec-eba37a936075"
+    }
+  }
+}

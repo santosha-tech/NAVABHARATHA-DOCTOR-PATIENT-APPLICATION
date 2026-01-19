@@ -1,0 +1,18 @@
+{
+  "name": "tokensboy-backend",
+  "version": "1.0.0",
+  "description": "TokensBoy Node backend",
+  "main": "server.js",
+  "scripts": {
+    "prestart": "npm install",
+    "start": "node server.js"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "expo-server-sdk": "^3.10.0",
+    "express": "^4.18.2",
+    "mssql": "^12.2.0"
+  }
+}
