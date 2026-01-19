@@ -103,11 +103,18 @@ export const ClinicProvider = ({ children }) => {
     };
 
     // Update clinic info (for edits in Settings)
-    const updateClinicInfo = (updates) => {
+    const updateClinicInfo = async (updates) => {
         const newInfo = { ...clinicInfo, ...updates };
         setClinicInfo(newInfo);
         // Persist to AsyncStorage
         AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(newInfo)).catch(() => { });
+
+        // Sync with Backend
+        try {
+            await updateProfile(updates);
+        } catch (error) {
+            console.error("Failed to sync clinic info to backend:", error);
+        }
     };
 
     const setProfilePhoto = async (uri) => {
