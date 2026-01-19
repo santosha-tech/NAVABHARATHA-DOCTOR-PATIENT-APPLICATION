@@ -13,18 +13,25 @@ export default function PatientDetailsScreen({ navigation, route }) {
 
     const [fullName, setFullName] = useState('');
     const [age, setAge] = useState('');
-    const [gender, setGender] = useState('Male');
+    const [gender, setGender] = useState(''); // Default to empty to enforce selection
     const [phoneNumber, setPhoneNumber] = useState('');
-    const [email, setEmail] = useState(''); // Added Email State
+    const [email, setEmail] = useState('');
     const [relationship, setRelationship] = useState('');
+
+    // Validation State
+    const [errors, setErrors] = useState({});
+    const [touched, setTouched] = useState({});
 
     const fillPatientDetails = (patient) => {
         setFullName(patient.GuestName || patient.fullName || '');
         setAge((patient.GuestAge || patient.age || '').toString());
-        setGender(patient.GuestGender || patient.gender || 'Male');
+        setGender(patient.GuestGender || patient.gender || '');
         setPhoneNumber(patient.GuestPhone || patient.phoneNumber || '');
-        setEmail(patient.GuestEmail || patient.email || ''); // Fill Email
+        setEmail(patient.GuestEmail || patient.email || '');
         setRelationship(patient.Relationship || patient.relationship || '');
+        // Reset validation on fill
+        setErrors({});
+        setTouched({});
     };
 
     const [isBooking, setIsBooking] = useState(false);
@@ -38,18 +45,78 @@ export default function PatientDetailsScreen({ navigation, route }) {
         return `${h12}:${minutes} ${ampm}`;
     };
 
-    const handleContinue = async () => {
-        // Validate required fields
-        if (!fullName || !age || !phoneNumber || !relationship || !email) {
-            Alert.alert('Missing Details', 'Please fill in all required fields');
-            return;
+    // --- Validation Logic ---
+    const validate = () => {
+        let newErrors = {};
+
+        // 1. Full Name: Alphabets and single spaces only, min 3 chars
+        if (!fullName.trim()) {
+            newErrors.fullName = "Full Name is required.";
+        } else if (!/^[A-Za-z]+( [A-Za-z]+)*$/.test(fullName) || fullName.length < 3) {
+            newErrors.fullName = "Name should contain only letters and spaces (min 3 chars).";
         }
 
-        // --- 🔒 STRICT VALIDATION RULES ---
+        // 2. Age: Numeric only, 0-120
+        if (!age) {
+            newErrors.age = "Age is required.";
+        } else if (!/^\d+$/.test(age)) {
+            newErrors.age = "Enter a valid age (numbers only).";
+        } else {
+            const ageNum = parseInt(age, 10);
+            if (ageNum < 0 || ageNum > 120) {
+                newErrors.age = "Enter a valid age (0-120).";
+            }
+        }
 
-        // 1. Phone number must be exactly 10 digits
-        if (!/^\d{10}$/.test(phoneNumber)) {
-            Alert.alert('Invalid Phone Number', 'The mobile number must be exactly 10 digits.');
+        // 3. Gender: Mandatory
+        if (!gender) {
+            newErrors.gender = "Please select gender.";
+        }
+
+        // 4. Phone: 10 digits, starts with 6-9
+        if (!phoneNumber) {
+            newErrors.phoneNumber = "Phone number is required.";
+        } else if (!/^[6-9]\d{9}$/.test(phoneNumber)) {
+            newErrors.phoneNumber = "Enter a valid 10-digit Indian mobile number.";
+        }
+
+        // 5. Email: Lowercase, valid format. Note: We auto-convert to lowercase on input.
+        if (!email) {
+            newErrors.email = "Email is required.";
+        } else if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email)) {
+            newErrors.email = "Enter a valid email address in lowercase.";
+        }
+
+        // 6. Relationship: Alphabets only, min 3 chars
+        if (!relationship.trim()) {
+            newErrors.relationship = "Relationship is required.";
+        } else if (!/^[A-Za-z ]+$/.test(relationship) || relationship.length < 3) {
+            newErrors.relationship = "Relationship should contain only letters (min 3 chars).";
+        }
+
+        setErrors(newErrors);
+        return Object.keys(newErrors).length === 0;
+    };
+
+    // Run validation whenever inputs change
+    React.useEffect(() => {
+        validate();
+    }, [fullName, age, gender, phoneNumber, email, relationship]);
+
+    const handleBlur = (field) => {
+        setTouched(prev => ({ ...prev, [field]: true }));
+    };
+
+    const isFormValid = Object.keys(errors).length === 0 &&
+        fullName && age && gender && phoneNumber && email && relationship;
+
+    const handleContinue = async () => {
+        if (!validate()) {
+            Alert.alert('Invalid Details', 'Please correct the errors before proceeding.');
+            // Mark all as touched to show errors
+            setTouched({
+                fullName: true, age: true, gender: true, phoneNumber: true, email: true, relationship: true
+            });
             return;
         }
 
@@ -209,23 +276,28 @@ export default function PatientDetailsScreen({ navigation, route }) {
                         <View style={styles.formGroup}>
                             <Text style={styles.label}>Full Name *</Text>
                             <TextInput
-                                style={styles.input}
+                                style={[styles.input, touched.fullName && errors.fullName && styles.inputError]}
                                 placeholder="Enter patient's full name"
                                 value={fullName}
                                 onChangeText={setFullName}
+                                onBlur={() => handleBlur('fullName')}
                             />
+                            {touched.fullName && errors.fullName && <Text style={styles.errorText}>{errors.fullName}</Text>}
                         </View>
 
                         <View style={styles.row}>
                             <View style={[styles.formGroup, { flex: 1, marginRight: 16 }]}>
                                 <Text style={styles.label}>Age *</Text>
                                 <TextInput
-                                    style={styles.input}
+                                    style={[styles.input, touched.age && errors.age && styles.inputError]}
                                     placeholder="Age"
                                     value={age}
-                                    onChangeText={setAge}
+                                    onChangeText={(text) => setAge(text.replace(/[^0-9]/g, ''))} // Enforce numeric
                                     keyboardType="numeric"
+                                    maxLength={3}
+                                    onBlur={() => handleBlur('age')}
                                 />
+                                {touched.age && errors.age && <Text style={styles.errorText}>{errors.age}</Text>}
                             </View>
                             <View style={[styles.formGroup, { flex: 1 }]}>
                                 <Text style={styles.label}>Gender *</Text>
@@ -249,41 +321,48 @@ export default function PatientDetailsScreen({ navigation, route }) {
                                         <Text style={styles.genderText}>Female</Text>
                                     </TouchableOpacity>
                                 </View>
+                                {errors.gender && <Text style={styles.errorText}>{errors.gender}</Text>}
                             </View>
                         </View>
 
                         <View style={styles.formGroup}>
                             <Text style={styles.label}>Phone Number *</Text>
                             <TextInput
-                                style={styles.input}
+                                style={[styles.input, touched.phoneNumber && errors.phoneNumber && styles.inputError]}
                                 placeholder="Enter 10-digit phone number"
                                 value={phoneNumber}
-                                onChangeText={setPhoneNumber}
+                                onChangeText={(text) => setPhoneNumber(text.replace(/[^0-9]/g, ''))} // only numeric
                                 keyboardType="phone-pad"
-                                maxLength={10} // Restrict length UI side too
+                                maxLength={10}
+                                onBlur={() => handleBlur('phoneNumber')}
                             />
+                            {touched.phoneNumber && errors.phoneNumber && <Text style={styles.errorText}>{errors.phoneNumber}</Text>}
                         </View>
 
                         <View style={styles.formGroup}>
                             <Text style={styles.label}>Email Address *</Text>
                             <TextInput
-                                style={styles.input}
+                                style={[styles.input, touched.email && errors.email && styles.inputError]}
                                 placeholder="Enter patient's email"
                                 value={email}
-                                onChangeText={setEmail}
+                                onChangeText={(text) => setEmail(text.toLowerCase())} // Enforce lowercase
                                 keyboardType="email-address"
                                 autoCapitalize="none"
+                                onBlur={() => handleBlur('email')}
                             />
+                            {touched.email && errors.email && <Text style={styles.errorText}>{errors.email}</Text>}
                         </View>
 
                         <View style={styles.formGroup}>
                             <Text style={styles.label}>Relationship *</Text>
                             <TextInput
-                                style={styles.input}
+                                style={[styles.input, touched.relationship && errors.relationship && styles.inputError]}
                                 placeholder="e.g., Mother, Father, Son, Daughter, Friend"
                                 value={relationship}
                                 onChangeText={setRelationship}
+                                onBlur={() => handleBlur('relationship')}
                             />
+                            {touched.relationship && errors.relationship && <Text style={styles.errorText}>{errors.relationship}</Text>}
                         </View>
 
                         <View style={styles.noteContainer}>
@@ -293,9 +372,9 @@ export default function PatientDetailsScreen({ navigation, route }) {
                         </View>
 
                         <TouchableOpacity
-                            style={[styles.continueButton, isBooking && { backgroundColor: '#FFAB91' }]}
+                            style={[styles.continueButton, (isBooking || !isFormValid) && styles.disabledButton]}
                             onPress={handleContinue}
-                            disabled={isBooking}
+                            disabled={!isFormValid || isBooking}
                         >
                             {isBooking ? (
                                 <ActivityIndicator color="white" />
@@ -381,6 +460,23 @@ const styles = StyleSheet.create({
         paddingVertical: 12,
         fontSize: 15,
         color: '#333',
+        borderWidth: 1,
+        borderColor: 'transparent'
+    },
+    inputError: {
+        borderColor: colors.error || 'red',
+        borderWidth: 1,
+        backgroundColor: '#FFF0F0'
+    },
+    errorText: {
+        fontSize: 12,
+        color: colors.error || 'red',
+        marginTop: 4,
+        marginLeft: 4
+    },
+    disabledButton: {
+        opacity: 0.5,
+        backgroundColor: '#BDBDBD'
     },
     row: {
         flexDirection: 'row',

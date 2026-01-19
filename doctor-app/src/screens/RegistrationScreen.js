@@ -29,6 +29,60 @@ const RegistrationScreen = ({ navigation, route }) => {
     const [clinicName, setClinicName] = useState('');
     const [clinicAddress, setClinicAddress] = useState('');
 
+    // Validation State
+    const [errors, setErrors] = useState({});
+    const [touched, setTouched] = useState({});
+
+    // --- Validation Logic ---
+    const validate = () => {
+        let newErrors = {};
+
+        // 1. Full Name: Alphabets and single spaces only, min 3 chars
+        if (!fullName.trim()) {
+            newErrors.fullName = "Full Name is required";
+        } else if (!/^[A-Za-z]+( [A-Za-z]+)*$/.test(fullName) || fullName.length < 3) {
+            newErrors.fullName = "Name should contain only letters and spaces (min 3 chars).";
+        }
+
+        // 2. Phone: 10 digits, starts with 6-9
+        if (!phoneNumber) {
+            newErrors.phoneNumber = "Phone number is required";
+        } else if (!/^[6-9]\d{9}$/.test(phoneNumber)) {
+            newErrors.phoneNumber = "Enter a valid 10-digit Indian mobile number.";
+        }
+
+        // 3. Email: Lowercase, valid format
+        if (!email) {
+            newErrors.email = "Email is required";
+        } else if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email)) {
+            newErrors.email = "Enter a valid email address in lowercase.";
+        }
+
+        // 4. Specialization: Required
+        if (!specialization.trim()) newErrors.specialization = "Specialization is required";
+
+        // 5. Clinic Name: Required
+        if (!clinicName.trim()) newErrors.clinicName = "Clinic Name is required";
+
+        // 6. Clinic Address: Required
+        if (!clinicAddress.trim()) newErrors.clinicAddress = "Clinic Address is required";
+
+        setErrors(newErrors);
+        return Object.keys(newErrors).length === 0;
+    };
+
+    // Run validation on change
+    React.useEffect(() => {
+        validate();
+    }, [fullName, phoneNumber, email, specialization, clinicName, clinicAddress]);
+
+    const handleBlur = (field) => {
+        setTouched(prev => ({ ...prev, [field]: true }));
+    };
+
+    const isFormValid = Object.keys(errors).length === 0 &&
+        fullName && phoneNumber && email && specialization && clinicName && clinicAddress;
+
     // Clinic Hours
     const [morningStart, setMorningStart] = useState('09:00');
     const [morningEnd, setMorningEnd] = useState('13:00');
@@ -71,13 +125,14 @@ const RegistrationScreen = ({ navigation, route }) => {
     };
 
     const handleSubmit = async () => {
-        // Validation
-        if (!fullName.trim()) return Alert.alert('Error', 'Please enter your full name');
-        if (!phoneNumber.trim() || phoneNumber.length !== 10) return Alert.alert('Error', 'Please enter a valid 10-digit phone number');
-        if (!email.trim() || !validateEmail(email)) return Alert.alert('Error', 'Please enter a valid email address');
-        if (!specialization.trim()) return Alert.alert('Error', 'Please enter your specialization');
-        if (!clinicName.trim()) return Alert.alert('Error', 'Please enter your clinic name');
-        if (!clinicAddress.trim()) return Alert.alert('Error', 'Please enter your clinic address');
+        if (!validate()) {
+            Alert.alert('Error', 'Please correct the errors before submitting.');
+            setTouched({
+                fullName: true, phoneNumber: true, email: true,
+                specialization: true, clinicName: true, clinicAddress: true
+            });
+            return;
+        }
 
         if (!userId) {
             Alert.alert('Error', 'User ID not found. Please login again.');
@@ -173,41 +228,47 @@ const RegistrationScreen = ({ navigation, route }) => {
                         <View style={styles.inputContainer}>
                             <Text style={styles.label}>Full Name <Text style={styles.required}>*</Text></Text>
                             <TextInput
-                                style={styles.input}
+                                style={[styles.input, touched.fullName && errors.fullName && styles.inputError]}
                                 placeholder="Dr. Full Name"
                                 placeholderTextColor="#A0AEC0"
                                 value={fullName}
                                 onChangeText={setFullName}
+                                onBlur={() => handleBlur('fullName')}
                             />
+                            {touched.fullName && errors.fullName && <Text style={styles.errorText}>{errors.fullName}</Text>}
                         </View>
 
                         <View style={styles.inputContainer}>
                             <Text style={styles.label}>Phone Number <Text style={styles.required}>*</Text></Text>
-                            <View style={styles.phoneInputContainer}>
+                            <View style={[styles.phoneInputContainer, touched.phoneNumber && errors.phoneNumber && styles.inputError]}>
                                 <Text style={styles.countryCode}>+91</Text>
                                 <TextInput
                                     style={styles.phoneInput}
                                     placeholder="9876543210"
                                     placeholderTextColor="#A0AEC0"
                                     value={phoneNumber}
-                                    onChangeText={setPhoneNumber}
+                                    onChangeText={(text) => setPhoneNumber(text.replace(/[^0-9]/g, ''))}
                                     keyboardType="phone-pad"
                                     maxLength={10}
+                                    onBlur={() => handleBlur('phoneNumber')}
                                 />
                             </View>
+                            {touched.phoneNumber && errors.phoneNumber && <Text style={styles.errorText}>{errors.phoneNumber}</Text>}
                         </View>
 
                         <View style={styles.inputContainer}>
                             <Text style={styles.label}>Email <Text style={styles.required}>*</Text></Text>
                             <TextInput
-                                style={styles.input}
+                                style={[styles.input, touched.email && errors.email && styles.inputError]}
                                 placeholder="doctor@example.com"
                                 placeholderTextColor="#A0AEC0"
                                 value={email}
-                                onChangeText={setEmail}
+                                onChangeText={(text) => setEmail(text.toLowerCase())}
                                 keyboardType="email-address"
                                 autoCapitalize="none"
+                                onBlur={() => handleBlur('email')}
                             />
+                            {touched.email && errors.email && <Text style={styles.errorText}>{errors.email}</Text>}
                         </View>
 
                         {/* Professional Details Section */}
@@ -219,12 +280,14 @@ const RegistrationScreen = ({ navigation, route }) => {
                         <View style={styles.inputContainer}>
                             <Text style={styles.label}>Specialization <Text style={styles.required}>*</Text></Text>
                             <TextInput
-                                style={styles.input}
+                                style={[styles.input, touched.specialization && errors.specialization && styles.inputError]}
                                 placeholder="e.g., General Physician, Cardiologist"
                                 placeholderTextColor="#A0AEC0"
                                 value={specialization}
                                 onChangeText={setSpecialization}
+                                onBlur={() => handleBlur('specialization')}
                             />
+                            {touched.specialization && errors.specialization && <Text style={styles.errorText}>{errors.specialization}</Text>}
                         </View>
 
                         <View style={styles.inputContainer}>
@@ -247,24 +310,28 @@ const RegistrationScreen = ({ navigation, route }) => {
                         <View style={styles.inputContainer}>
                             <Text style={styles.label}>Clinic Name <Text style={styles.required}>*</Text></Text>
                             <TextInput
-                                style={styles.input}
+                                style={[styles.input, touched.clinicName && errors.clinicName && styles.inputError]}
                                 placeholder="Your Clinic Name"
                                 placeholderTextColor="#A0AEC0"
                                 value={clinicName}
                                 onChangeText={setClinicName}
+                                onBlur={() => handleBlur('clinicName')}
                             />
+                            {touched.clinicName && errors.clinicName && <Text style={styles.errorText}>{errors.clinicName}</Text>}
                         </View>
 
                         <View style={styles.inputContainer}>
                             <Text style={styles.label}>Clinic Address <Text style={styles.required}>*</Text></Text>
                             <TextInput
-                                style={styles.input}
+                                style={[styles.input, touched.clinicAddress && errors.clinicAddress && styles.inputError]}
                                 placeholder="Full clinic address with city and pincode"
                                 placeholderTextColor="#A0AEC0"
                                 value={clinicAddress}
                                 onChangeText={setClinicAddress}
                                 multiline
+                                onBlur={() => handleBlur('clinicAddress')}
                             />
+                            {touched.clinicAddress && errors.clinicAddress && <Text style={styles.errorText}>{errors.clinicAddress}</Text>}
                         </View>
 
                         {/* Clinic Hours Section */}
@@ -329,9 +396,9 @@ const RegistrationScreen = ({ navigation, route }) => {
 
                         {/* Submit Button */}
                         <TouchableOpacity
-                            style={[styles.submitButton, loading && styles.submitButtonDisabled]}
+                            style={[styles.submitButton, (loading || !isFormValid) && styles.submitButtonDisabled]}
                             onPress={handleSubmit}
-                            disabled={loading}
+                            disabled={loading || !isFormValid}
                         >
                             {loading ? (
                                 <Text style={styles.submitButtonText}>Registering...</Text>
@@ -534,6 +601,17 @@ const styles = StyleSheet.create({
         fontWeight: '600',
         color: '#718096',
         marginBottom: 8,
+    },
+    inputError: {
+        borderColor: colors.error || 'red',
+        borderWidth: 1,
+        backgroundColor: '#FFF0F0'
+    },
+    errorText: {
+        fontSize: 12,
+        color: colors.error || 'red',
+        marginTop: 4,
+        marginLeft: 4
     }
 });
 
