@@ -2,14 +2,15 @@ import React from 'react';
 import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, ScrollView, Platform, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../utils/colors';
-
-const STATUSBAR_HEIGHT = Platform.OS === 'android' ? StatusBar.currentHeight || 35 : 0;
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function TermsConditionsScreen({ navigation }) {
+    const insets = useSafeAreaInsets();
+
     return (
         <SafeAreaView style={styles.container}>
             {/* Header */}
-            <View style={styles.header}>
+            <View style={[styles.header, { paddingTop: insets.top + 15 }]}>
                 <TouchableOpacity
                     onPress={() => navigation.goBack()}
                     style={styles.backButton}
@@ -97,7 +98,6 @@ const styles = StyleSheet.create({
     header: {
         backgroundColor: colors.primary,
         paddingHorizontal: 20,
-        paddingTop: 15 + STATUSBAR_HEIGHT,
         paddingBottom: 20,
         flexDirection: 'row',
         alignItems: 'center',

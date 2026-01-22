@@ -5,11 +5,15 @@ import { useQueue } from '../contexts/QueueContext';
 import { useAlerts } from '../contexts/AlertsContext';
 import { useClinic } from '../contexts/ClinicContext';
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 const BottomNav = ({ activeTab, navigation }) => {
     const { waitingCount } = useQueue();
     const { unreadCount } = useAlerts();
-    // Use ClinicContext for consistent profile data across all screens
     const { profileData, clinicStatus } = useClinic();
+    const insets = useSafeAreaInsets();
+
+    // ... tabs definition ...
 
     const tabs = [
         { name: 'Dashboard', icon: 'home', route: 'Dashboard' },
@@ -21,13 +25,12 @@ const BottomNav = ({ activeTab, navigation }) => {
 
     const handlePress = (tab) => {
         if (tab.route && tab.route !== activeTab) {
-            // Navigate without passing params - screens will use ClinicContext
             navigation.navigate(tab.route);
         }
     };
 
     return (
-        <View style={styles.bottomNav}>
+        <View style={[styles.bottomNav, { paddingBottom: Math.max(insets.bottom, 10) }]}>
             {tabs.map((tab) => {
                 const isActive = activeTab === tab.name;
                 return (
@@ -36,17 +39,19 @@ const BottomNav = ({ activeTab, navigation }) => {
                         style={styles.navItem}
                         onPress={() => handlePress(tab)}
                     >
-                        {tab.badge && (
-                            <View style={styles.navBadge}>
-                                <Text style={styles.navBadgeText}>{tab.badge}</Text>
-                            </View>
-                        )}
-                        <Feather
-                            name={tab.icon}
-                            size={20}
-                            color={isActive ? colors.primary : colors.textMuted}
-                            style={isActive ? styles.navIconActive : styles.navIcon}
-                        />
+                        <View style={styles.iconContainer}>
+                            <Feather
+                                name={tab.icon}
+                                size={20}
+                                color={isActive ? colors.primary : colors.textMuted}
+                                style={isActive ? styles.navIconActive : styles.navIcon}
+                            />
+                            {tab.badge && (
+                                <View style={styles.navBadge}>
+                                    <Text style={styles.navBadgeText}>{tab.badge}</Text>
+                                </View>
+                            )}
+                        </View>
                         <Text style={isActive ? styles.navTextActive : styles.navText}>
                             {tab.name}
                         </Text>
@@ -76,14 +81,18 @@ const styles = StyleSheet.create({
         flex: 1,
         alignItems: 'center',
         paddingVertical: 8,
-        position: 'relative',
+    },
+    iconContainer: {
+        position: 'relative', // Anchor for badge
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 4,
+        width: 30, // Fixed width to ensure badge position is consistent relative to icon center
     },
     navIcon: {
-        marginBottom: 4,
         opacity: 0.5,
     },
     navIconActive: {
-        marginBottom: 4,
         opacity: 1,
     },
     navText: {
@@ -97,15 +106,17 @@ const styles = StyleSheet.create({
     },
     navBadge: {
         position: 'absolute',
-        top: 4,
-        right: 20,
+        top: -6,
+        right: -8, // Negative value to push it outside the icon
         backgroundColor: colors.error, // Red
         borderRadius: 10,
-        minWidth: 18,
-        height: 18,
+        minWidth: 16,
+        height: 16,
         justifyContent: 'center',
         alignItems: 'center',
         zIndex: 1,
+        borderWidth: 1,
+        borderColor: colors.cardBackground, // Optional: white border to separate from icon
     },
     navBadgeText: {
         fontSize: 10,

@@ -24,29 +24,32 @@ Notifications.setNotificationHandler({
 export default function App() {
   useEffect(() => {
     async function configureNotifications() {
-      // 1. Configure Notification Handler
+      try {
+        // 1. Configure Notification Handler
 
+        // 2. Create High-Importance Notification Channel
+        if (Platform.OS === 'android') {
+          await Notifications.setNotificationChannelAsync('high_importance_channel', {
+            name: 'High Importance Notifications',
+            importance: Notifications.AndroidImportance.MAX,
+            vibrationPattern: [0, 250, 250, 250],
+            enableLights: true,
+            lightColor: '#ff26237c',
+          });
+        }
 
-      // 2. Create High-Importance Notification Channel
-      if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync('high_importance_channel', {
-          name: 'High Importance Notifications',
-          importance: Notifications.AndroidImportance.MAX,
-          vibrationPattern: [0, 250, 250, 250],
-          enableLights: true,
-          lightColor: '#ff26237c',
-        });
-      }
-
-      // 3. Handle Permissions
-      const { status: existingStatus } = await Notifications.getPermissionsAsync();
-      let finalStatus = existingStatus;
-      if (existingStatus !== 'granted') {
-        const { status } = await Notifications.requestPermissionsAsync();
-        finalStatus = status;
-      }
-      if (finalStatus !== 'granted') {
-        console.log('Permission not granted for notifications');
+        // 3. Handle Permissions
+        const { status: existingStatus } = await Notifications.getPermissionsAsync();
+        let finalStatus = existingStatus;
+        if (existingStatus !== 'granted') {
+          const { status } = await Notifications.requestPermissionsAsync();
+          finalStatus = status;
+        }
+        if (finalStatus !== 'granted') {
+          console.log('Permission not granted for notifications');
+        }
+      } catch (error) {
+        console.log('Error configuring notifications (non-fatal):', error);
       }
     }
 

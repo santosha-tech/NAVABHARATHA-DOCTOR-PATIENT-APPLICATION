@@ -558,7 +558,7 @@ const ScheduleScreen = ({ navigation }) => {
                                             style={styles.modalInput}
                                             placeholder="e.g., Tea Break"
                                             value={newBreakName}
-                                            onChangeText={setNewBreakName}
+                                            onChangeText={(text) => setNewBreakName(text.replace(/[^a-zA-Z\s]/g, ''))}
                                         />
                                     </View>
 
@@ -631,7 +631,7 @@ const ScheduleScreen = ({ navigation }) => {
                                         </TouchableOpacity>
                                         {overrideDropdownVisible && (
                                             <View style={styles.dropdownList}>
-                                                {['Doctor Leave', 'Emergency', 'Personal', 'Extended Hours'].map((option) => (
+                                                {['Emergency', 'Extended Hours'].map((option) => (
                                                     <TouchableOpacity
                                                         key={option}
                                                         style={[
@@ -731,7 +731,7 @@ const ScheduleScreen = ({ navigation }) => {
                                             style={styles.modalInput}
                                             placeholder="e.g., Lunch Break"
                                             value={editBreakName || ''}
-                                            onChangeText={setEditBreakName}
+                                            onChangeText={(text) => setEditBreakName(text.replace(/[^a-zA-Z\s]/g, ''))}
                                         />
                                     </View>
 
@@ -807,7 +807,7 @@ const ScheduleScreen = ({ navigation }) => {
                                         <TextInput
                                             style={styles.modalInput}
                                             value={newHolidayName || ''}
-                                            onChangeText={setNewHolidayName}
+                                            onChangeText={(text) => setNewHolidayName(text.replace(/[^a-zA-Z\s]/g, ''))}
                                             placeholder="e.g. Diwali"
                                         />
                                     </View>

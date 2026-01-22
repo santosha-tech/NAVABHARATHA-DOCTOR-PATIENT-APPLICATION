@@ -3,8 +3,7 @@ import { StyleSheet, Text, View, SafeAreaView, FlatList, TouchableOpacity, Platf
 import { colors } from '../utils/colors';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { useLocalization } from '../context/LocalizationContext';
-
-const STATUSBAR_HEIGHT = Platform.OS === 'android' ? StatusBar.currentHeight || 35 : 0;
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Mock Data
 import { useUser } from '../context/UserContext'; // Import useUser
@@ -168,6 +167,7 @@ const NotificationCard = ({ item, onPress }) => {
 export default function NotificationsScreen() {
     const { t } = useLocalization();
     const { notifications, markAllNotificationsAsRead, markSingleNotificationAsRead, clearAllNotifications } = useUser(); // Use UserContext
+    const insets = useSafeAreaInsets();
 
     const unreadCount = notifications.filter(n => n.isNew).length;
 
@@ -178,7 +178,7 @@ export default function NotificationsScreen() {
     return (
         <SafeAreaView style={styles.container}>
             {/* Header */}
-            <View style={styles.header}>
+            <View style={[styles.header, { paddingTop: insets.top + 15 }]}>
                 <View style={styles.headerTop}>
                     <Text style={styles.headerTitle}>{t('notifications')}</Text>
                     {unreadCount > 0 && (
@@ -232,7 +232,6 @@ const styles = StyleSheet.create({
     header: {
         backgroundColor: colors.header, // Deep Teal
         paddingHorizontal: 20,
-        paddingTop: 15 + STATUSBAR_HEIGHT,
         paddingBottom: 20,
         borderBottomLeftRadius: 20,
         borderBottomRightRadius: 20,

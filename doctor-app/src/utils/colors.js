@@ -9,7 +9,7 @@ export const colors = {
     lightPrimary: '#E0F2F1', // Light Teal
 
     // 2. BACKGROUNDS
-    background: '#FFFDF5', // Light Cream (Global App BG)
+    background: '#E0F2F1', // Light Teal (Global App BG)
     popup: '#FFEEE2',      // Popup/Modal Background (MANDATORY)
     header: '#006A6A',     // Header Background
     footer: '#005454',     // Darker Footer Teal

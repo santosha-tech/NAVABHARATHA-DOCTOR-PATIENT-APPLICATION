@@ -146,15 +146,21 @@ export function DoctorAuthProvider({ children }) {
     const updateProfile = async (updates) => {
         if (!userId && !doctor?.doctorId) return;
 
+        // Optimistically update local state immediately
+        setDoctor(prev => ({ ...prev, ...updates }));
+
         try {
             await updateDoctorProfile({
                 userId,
                 doctorId: doctor?.doctorId,
-                ...updates
+                ...updates // Send camelCase keys (newBookings, etc.) as backend expects them
             });
-            await refreshProfile(); // Re-fetch to sync state
+
+            // Re-fetch to ensure consistency
+            await refreshProfile();
         } catch (error) {
             console.error("Update profile failed:", error);
+            await refreshProfile(); // Revert on error
             throw error;
         }
     };

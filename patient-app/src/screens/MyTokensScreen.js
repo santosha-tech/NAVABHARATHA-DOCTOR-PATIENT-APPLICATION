@@ -5,9 +5,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalization } from '../context/LocalizationContext';
 import { useUser } from '../context/UserContext';
 import CustomAlert from '../components/CustomAlert'; // Import CustomAlert
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const { width } = Dimensions.get('window');
-const STATUSBAR_HEIGHT = Platform.OS === 'android' ? StatusBar.currentHeight || 35 : 0;
 
 // Tokens are now managed dynamically in UserContext
 
@@ -107,6 +107,7 @@ export default function MyTokensScreen({ route, navigation }) {
     const { t } = useLocalization();
     const { bookedTokens, cancelToken } = useUser(); // Get booked tokens from context
     const [activeTab, setActiveTab] = useState('Active');
+    const insets = useSafeAreaInsets();
 
     // Custom Alert State
     const [alertConfig, setAlertConfig] = useState({
@@ -178,7 +179,7 @@ export default function MyTokensScreen({ route, navigation }) {
     return (
         <SafeAreaView style={styles.container}>
             {/* Header */}
-            <View style={styles.header}>
+            <View style={[styles.header, { paddingTop: insets.top + 15 }]}>
                 <Text style={styles.headerTitle}>{t('myTokens')}</Text>
                 <Text style={styles.headerSubtitle}>{t('trackAppointments')}</Text>
             </View>
@@ -228,7 +229,6 @@ const styles = StyleSheet.create({
     header: {
         backgroundColor: colors.primary,
         paddingHorizontal: 20,
-        paddingTop: 15 + STATUSBAR_HEIGHT, // Status bar padding for Android
         paddingBottom: 20, // Space for tabs to overlap
         borderBottomLeftRadius: 20,
         borderBottomRightRadius: 20,

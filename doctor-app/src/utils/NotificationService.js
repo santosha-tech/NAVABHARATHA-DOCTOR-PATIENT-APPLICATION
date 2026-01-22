@@ -33,21 +33,21 @@ export async function registerForPushNotificationsAsync() {
     }
 
     if (Device.isDevice) {
-        const { status: existingStatus } = await Notifications.getPermissionsAsync();
-        let finalStatus = existingStatus;
-
-        if (existingStatus !== 'granted') {
-            const { status } = await Notifications.requestPermissionsAsync();
-            finalStatus = status;
-        }
-
-        if (finalStatus !== 'granted') {
-            alert('Failed to get push token for push notification!');
-            return;
-        }
-
-        // Get the Expo Push Token
         try {
+            const { status: existingStatus } = await Notifications.getPermissionsAsync();
+            let finalStatus = existingStatus;
+
+            if (existingStatus !== 'granted') {
+                const { status } = await Notifications.requestPermissionsAsync();
+                finalStatus = status;
+            }
+
+            if (finalStatus !== 'granted') {
+                alert('Failed to get push token for push notification!');
+                return;
+            }
+
+            // Get the Expo Push Token
             const projectId = Constants?.expoConfig?.extra?.eas?.projectId ?? Constants?.easConfig?.projectId;
             if (!projectId) {
                 console.error("Project ID not found in Constants");
@@ -59,7 +59,8 @@ export async function registerForPushNotificationsAsync() {
             console.log("Exponent Push Token Response:", JSON.stringify(tokenResponse));
             console.log("Extracted Token:", token);
         } catch (e) {
-            console.error("Error fetching push token", e);
+            console.error("Error fetching push token (likely due to Expo Go SDK 54+ limitations):", e);
+            alert("Push Notifications not supported in standard Expo Go. Please use a Development Build.");
         }
     } else {
         alert('Must use physical device for Push Notifications');

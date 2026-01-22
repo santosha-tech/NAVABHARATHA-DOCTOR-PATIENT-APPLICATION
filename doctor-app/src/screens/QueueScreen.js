@@ -43,6 +43,17 @@ const QueueScreen = ({ navigation, route }) => {
         }
     }, [paramDate, paramFilter]);
 
+    // Keep selectedPatient in sync with queueData updates
+    useEffect(() => {
+        if (selectedPatient && queueData.length > 0) {
+            const updated = queueData.find(p => p.TokenId === selectedPatient.TokenId);
+            if (updated) {
+                setSelectedPatient(updated);
+            }
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [queueData]);
+
     const openPatientDetails = (patient) => {
         setSelectedPatient(patient);
         setModalVisible(true);

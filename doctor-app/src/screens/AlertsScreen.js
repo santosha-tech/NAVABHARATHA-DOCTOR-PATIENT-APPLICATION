@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal, TextInput, RefreshControl, Image } from 'react-native';
+import { View, Text, StyleSheet, Modal, TextInput, RefreshControl, Image, TouchableOpacity as RNTouchableOpacity } from 'react-native';
 import { Feather, MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { usePopup } from '../contexts/PopupContext';
@@ -8,7 +8,7 @@ import BottomNav from '../components/BottomNav';
 import AppHeader from '../components/AppHeader';
 import SwipeNavigator from '../components/SwipeNavigator';
 import { useAlerts } from '../contexts/AlertsContext';
-import { Swipeable } from 'react-native-gesture-handler';
+import { Swipeable, ScrollView, TouchableOpacity } from 'react-native-gesture-handler';
 import { sendBroadcastMessage } from '../api';
 import { useDoctorAuth } from '../contexts/DoctorAuthContext';
 import { colors } from '../utils/colors';
@@ -176,38 +176,7 @@ const AlertsScreen = ({ navigation }) => {
     };
 
     // --- Swipe Actions ---
-    const renderRightActions = (id) => (
-        <View style={styles.rightActionContainer}>
-            <View style={styles.deleteAction}>
-                <Feather name="trash-2" size={24} color="#FFF" />
-                <Text style={styles.actionText}>Delete</Text>
-            </View>
-        </View>
-    );
-
-    const renderLeftActions = (id) => (
-        <View style={styles.leftActionContainer}>
-            <View style={styles.readAction}>
-                <Feather name="check" size={24} color="#FFF" />
-                <Text style={styles.actionText}>Read</Text>
-            </View>
-        </View>
-    );
-
-    const handleSwipeRight = (id) => {
-        markAsRead(id);
-    };
-
-    const handleSwipeLeft = (id) => {
-        showPopup(
-            "Delete Notification",
-            "Are you sure you want to delete this notification?",
-            [
-                { text: "Cancel", style: "cancel" },
-                { text: "Delete", style: "destructive", onPress: () => deleteNotification(id) }
-            ]
-        );
-    };
+    // --- Swipe Actions Removed ---
 
     const confirmClearAll = () => {
         if (notifications.length === 0) return;
@@ -236,75 +205,70 @@ const AlertsScreen = ({ navigation }) => {
 
     return (
         <ScreenWrapper>
-            <View style={{ flex: 1, backgroundColor: colors.lightPrimary }}>
-                <AppHeader title="Notifications" />
+            <SwipeNavigator currentScreen="Alerts" navigation={navigation}>
+                <View style={{ flex: 1, backgroundColor: colors.lightPrimary }}>
+                    <AppHeader title="Notifications" />
 
-                <ScrollView
-                    contentContainerStyle={styles.scrollContent}
-                    showsVerticalScrollIndicator={false}
-                    refreshControl={
-                        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
-                    }
-                >
-                    {/* Broadcast Section */}
-                    <View style={styles.broadcastSection}>
-                        <Text style={styles.sectionHeader}>Quick Actions</Text>
-                        <View style={styles.broadcastRow}>
-                            <TouchableOpacity style={styles.broadcastBtn} onPress={() => handleQuickBroadcast("Running 10 mins late")}>
-                                <MaterialCommunityIcons name="clock-alert-outline" size={20} color="#FFF" />
-                                <Text style={styles.broadcastBtnText}>10m Late</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity style={[styles.broadcastBtn, { backgroundColor: '#F59E0B' }]} onPress={() => handleQuickBroadcast("Emergency - Clinic Closed")}>
-                                <MaterialCommunityIcons name="hospital-box-outline" size={20} color="#FFF" />
-                                <Text style={styles.broadcastBtnText}>Emergency</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity style={[styles.broadcastBtn, { backgroundColor: '#3B82F6' }]} onPress={() => setCustomMessageModalVisible(true)}>
-                                <MaterialCommunityIcons name="message-text-outline" size={20} color="#FFF" />
-                                <Text style={styles.broadcastBtnText}>Custom</Text>
-                            </TouchableOpacity>
+                    <ScrollView
+                        contentContainerStyle={styles.scrollContent}
+                        showsVerticalScrollIndicator={false}
+                        refreshControl={
+                            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
+                        }
+                    >
+                        {/* Broadcast Section */}
+                        <View style={styles.broadcastSection}>
+                            <Text style={styles.sectionHeader}>Quick Actions</Text>
+                            <View style={styles.broadcastRow}>
+                                <RNTouchableOpacity style={styles.broadcastBtn} onPress={() => handleQuickBroadcast("Running 10 mins late")}>
+                                    <MaterialCommunityIcons name="clock-alert-outline" size={24} color="#FFF" />
+                                    <Text style={styles.broadcastBtnText} numberOfLines={1} adjustsFontSizeToFit>10m Late</Text>
+                                </RNTouchableOpacity>
+                                <RNTouchableOpacity style={[styles.broadcastBtn, { backgroundColor: '#F59E0B' }]} onPress={() => handleQuickBroadcast("Emergency - Clinic Closed")}>
+                                    <MaterialCommunityIcons name="hospital-box-outline" size={24} color="#FFF" />
+                                    <Text style={styles.broadcastBtnText} numberOfLines={1} adjustsFontSizeToFit>Emergency</Text>
+                                </RNTouchableOpacity>
+                                <RNTouchableOpacity style={[styles.broadcastBtn, { backgroundColor: '#3B82F6' }]} onPress={() => setCustomMessageModalVisible(true)}>
+                                    <MaterialCommunityIcons name="message-text-outline" size={24} color="#FFF" />
+                                    <Text style={styles.broadcastBtnText} numberOfLines={1} adjustsFontSizeToFit>Custom</Text>
+                                </RNTouchableOpacity>
+                            </View>
                         </View>
-                    </View>
 
 
-                    {/* Header Actions */}
-                    <View style={styles.listHeader}>
-                        <Text style={styles.listTitle}>
-                            Alerts {unreadCount > 0 && <Text style={{ color: colors.primary }}>({unreadCount})</Text>}
-                        </Text>
-                        <View style={styles.headerBtns}>
-                            {unreadCount > 0 && (
-                                <TouchableOpacity onPress={confirmMarkAllRead}>
-                                    <Text style={styles.headerActionText}>Mark all read</Text>
-                                </TouchableOpacity>
-                            )}
-                            {notifications.length > 0 && (
-                                <TouchableOpacity onPress={confirmClearAll} style={{ marginLeft: 16 }}>
-                                    <Text style={[styles.headerActionText, { color: '#EF4444' }]}>Clear all</Text>
-                                </TouchableOpacity>
-                            )}
+                        {/* Header Actions */}
+                        <View style={styles.listHeader}>
+                            <Text style={styles.listTitle}>
+                                Alerts {unreadCount > 0 && <Text style={{ color: colors.primary }}>({unreadCount})</Text>}
+                            </Text>
+                            <View style={styles.headerBtns}>
+                                {unreadCount > 0 && (
+                                    <TouchableOpacity onPress={confirmMarkAllRead}>
+                                        <Text style={styles.headerActionText}>Mark all read</Text>
+                                    </TouchableOpacity>
+                                )}
+                                {notifications.length > 0 && (
+                                    <TouchableOpacity onPress={confirmClearAll} style={{ marginLeft: 16 }}>
+                                        <Text style={[styles.headerActionText, { color: '#EF4444' }]}>Clear all</Text>
+                                    </TouchableOpacity>
+                                )}
+                            </View>
                         </View>
-                    </View>
 
-                    {/* Notifications List */}
-                    {notifications.length === 0 ? (
-                        <View style={styles.emptyState}>
-                            <Image source={require('../../assets/logo.png')} style={{ width: 80, height: 80, opacity: 0.5, marginBottom: 16 }} resizeMode="contain" />
-                            <Text style={styles.emptyTitle}>You're all caught up!</Text>
-                            <Text style={styles.emptySub}>No new alerts for now.</Text>
-                        </View>
-                    ) : (
-                        <View style={styles.listContainer}>
-                            {notifications.map((item) => {
-                                const style = getNotificationTypeStyle(item);
-                                return (
-                                    <Swipeable
-                                        key={item.id}
-                                        renderRightActions={() => renderRightActions(item.id)} // Delete (Right Swipe)
-                                        renderLeftActions={() => !item.isRead ? renderLeftActions(item.id) : null} // Read (Left Swipe)
-                                        onSwipeableRightOpen={() => handleSwipeLeft(item.id)}
-                                        onSwipeableLeftOpen={() => handleSwipeRight(item.id)}
-                                    >
+                        {/* Notifications List */}
+                        {notifications.length === 0 ? (
+                            <View style={styles.emptyState}>
+                                <Image source={require('../../assets/logo.png')} style={{ width: 80, height: 80, opacity: 0.5, marginBottom: 16 }} resizeMode="contain" />
+                                <Text style={styles.emptyTitle}>You're all caught up!</Text>
+                                <Text style={styles.emptySub}>No new alerts for now.</Text>
+                            </View>
+                        ) : (
+                            <View style={styles.listContainer}>
+                                {notifications.map((item) => {
+                                    const style = getNotificationTypeStyle(item);
+                                    return (
                                         <TouchableOpacity
+                                            key={item.id}
                                             style={[
                                                 styles.card,
                                                 !item.isRead && { borderColor: style.color, borderWidth: 1 } // Use type color for border
@@ -333,50 +297,50 @@ const AlertsScreen = ({ navigation }) => {
                                                 </View>
                                             </View>
                                         </TouchableOpacity>
-                                    </Swipeable>
-                                );
-                            })}
-                        </View>
-                    )}
-                </ScrollView>
+                                    );
+                                })}
+                            </View>
+                        )}
+                    </ScrollView>
 
-                {/* Custom Message Modal */}
-                <Modal
-                    animationType="slide"
-                    transparent={true}
-                    visible={customMessageModalVisible}
-                    onRequestClose={() => setCustomMessageModalVisible(false)}
-                >
-                    <View style={styles.modalOverlay}>
-                        <View style={styles.modalContent}>
-                            <View style={styles.modalHeader}>
-                                <Text style={styles.modalTitle}>Broadcast Message</Text>
-                                <TouchableOpacity onPress={() => setCustomMessageModalVisible(false)}>
-                                    <Feather name="x" size={22} color="#6B7280" />
-                                </TouchableOpacity>
-                            </View>
-                            <View style={{ padding: 20 }}>
-                                <Text style={styles.label}>Message to Patients</Text>
-                                <TextInput
-                                    style={styles.input}
-                                    placeholder="e.g. Clinic will open at 10:30 AM today."
-                                    value={customMessage}
-                                    onChangeText={setCustomMessage}
-                                    multiline
-                                    numberOfLines={4}
-                                />
-                                <TouchableOpacity
-                                    style={styles.sendBtn}
-                                    onPress={handleSendMessage}
-                                    disabled={messageLoading}
-                                >
-                                    <Text style={styles.sendBtnText}>{messageLoading ? "Sending..." : "Send Broadcast"}</Text>
-                                </TouchableOpacity>
+                    {/* Custom Message Modal */}
+                    <Modal
+                        animationType="slide"
+                        transparent={true}
+                        visible={customMessageModalVisible}
+                        onRequestClose={() => setCustomMessageModalVisible(false)}
+                    >
+                        <View style={styles.modalOverlay}>
+                            <View style={styles.modalContent}>
+                                <View style={styles.modalHeader}>
+                                    <Text style={styles.modalTitle}>Broadcast Message</Text>
+                                    <RNTouchableOpacity onPress={() => setCustomMessageModalVisible(false)}>
+                                        <Feather name="x" size={22} color="#6B7280" />
+                                    </RNTouchableOpacity>
+                                </View>
+                                <View style={{ padding: 20 }}>
+                                    <Text style={styles.label}>Message to Patients</Text>
+                                    <TextInput
+                                        style={styles.input}
+                                        placeholder="e.g. Clinic will open at 10:30 AM today."
+                                        value={customMessage}
+                                        onChangeText={setCustomMessage}
+                                        multiline
+                                        numberOfLines={4}
+                                    />
+                                    <RNTouchableOpacity
+                                        style={styles.sendBtn}
+                                        onPress={handleSendMessage}
+                                        disabled={messageLoading}
+                                    >
+                                        <Text style={styles.sendBtnText}>{messageLoading ? "Sending..." : "Send Broadcast"}</Text>
+                                    </RNTouchableOpacity>
+                                </View>
                             </View>
                         </View>
-                    </View>
-                </Modal>
-            </View>
+                    </Modal>
+                </View>
+            </SwipeNavigator>
             <BottomNav activeTab="Alerts" navigation={navigation} />
         </ScreenWrapper>
     );
@@ -403,16 +367,19 @@ const styles = StyleSheet.create({
     },
     broadcastRow: {
         flexDirection: 'row',
-        gap: 10,
+        width: '100%',
+        justifyContent: 'space-between',
+        alignItems: 'stretch', // Ensure they stretch together
+        gap: 8,
     },
     broadcastBtn: {
-        flex: 1,
-        backgroundColor: colors.primary, // Teal
-        paddingVertical: 12,
+        flex: 1, // Should work now with RNTouchableOpacity
+        flexGrow: 1,
+        backgroundColor: colors.primary,
+        paddingVertical: 15, // Enlarged from 10
         borderRadius: 12,
         alignItems: 'center',
         justifyContent: 'center',
-        flexDirection: 'column',
         gap: 4,
         shadowColor: colors.primary,
         shadowOffset: { width: 0, height: 2 },
@@ -422,8 +389,9 @@ const styles = StyleSheet.create({
     },
     broadcastBtnText: {
         color: colors.textWhite,
-        fontSize: 12,
+        fontSize: 12, // Increased back to 12
         fontWeight: '600',
+        textAlign: 'center',
     },
     listHeader: {
         flexDirection: 'row',

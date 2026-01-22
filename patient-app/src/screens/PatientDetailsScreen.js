@@ -5,11 +5,18 @@ import { colors } from '../utils/colors';
 import { useUser } from '../context/UserContext';
 import { bookToken } from '../api'; // Import bookToken API
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 export default function PatientDetailsScreen({ navigation, route }) {
     const { addSavedPatient, addNotification, addBookedToken, userData, savedPatients } = useUser();
+    const insets = useSafeAreaInsets();
 
     // Get params passed from BookTokenScreen
     const { doctor, slot, date, apiDate } = route.params || {};
+
+    // ... state definitions ...
+
+    // ... (keep state and functions same)
 
     const [fullName, setFullName] = useState('');
     const [age, setAge] = useState('');
@@ -218,9 +225,11 @@ export default function PatientDetailsScreen({ navigation, route }) {
         }
     };
 
+    const statusBarHeight = insets.top > 0 ? insets.top : (Platform.OS === 'android' ? StatusBar.currentHeight || 24 : 0);
+
     return (
         <SafeAreaView style={styles.container}>
-            <View style={styles.header}>
+            <View style={[styles.header, { paddingTop: statusBarHeight + 16 }]}>
                 <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
                     <Ionicons name="arrow-back" size={24} color="white" />
                 </TouchableOpacity>

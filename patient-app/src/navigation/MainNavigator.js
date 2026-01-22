@@ -10,11 +10,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useUser } from '../context/UserContext';
 import { useLocalization } from '../context/LocalizationContext';
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 const Tab = createBottomTabNavigator();
 
 export default function MainNavigator() {
     const { t } = useLocalization();
     const { activeTokensCount, unreadNotificationsCount } = useUser();
+    const insets = useSafeAreaInsets();
 
     return (
         <Tab.Navigator
@@ -23,8 +26,8 @@ export default function MainNavigator() {
                 tabBarActiveTintColor: colors.primary,
                 tabBarInactiveTintColor: 'gray',
                 tabBarStyle: {
-                    height: 80,
-                    paddingBottom: 15,
+                    height: 60 + Math.max(insets.bottom, 10), // Dynamically adjust height
+                    paddingBottom: Math.max(insets.bottom, 10),
                     paddingTop: 10,
                 },
                 tabBarLabelStyle: {

@@ -5,10 +5,12 @@ import { colors } from '../utils/colors';
 import { getSlots, bookToken, cancelToken, rescheduleToken } from '../api'; // Import API functions
 import { useUser } from '../context/UserContext'; // Get user context
 import CustomAlert from '../components/CustomAlert'; // Import CustomAlert
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function BookTokenScreen({ navigation, route }) {
     const { userData, refreshUserData } = useUser();
     const { doctor, bookingFor, patientDetails, oldTokenId, oldTokenDate } = route.params || {}; // Get params
+    const insets = useSafeAreaInsets();
 
     const [selectedDate, setSelectedDate] = useState(0); // Index of selected date
     const [selectedSlot, setSelectedSlot] = useState(null); // ID of selected slot (SlotId)
@@ -237,16 +239,19 @@ export default function BookTokenScreen({ navigation, route }) {
                 // Refresh data to get new token and notification
                 await refreshUserData(userData.patientId);
 
+                // Handle different response structures (Booking vs Rescheduling)
+                const finalTokenNumber = response.tokenNumber || response.TokenNumber || response.newTokenNumber || response.NewTokenNumber;
+
                 // Success! Navigate to Confirmation
                 navigation.navigate('TokenConfirmation', {
-                    tokenNumber: `Tok-${response.tokenNumber}`,
+                    tokenNumber: `Tok-${finalTokenNumber}`,
                     slotTime: selectedSlotDetails.startTime + ' - ' + selectedSlotDetails.endTime,
-                    position: response.tokenNumber,
+                    position: finalTokenNumber,
                     waitTime: selectedSlotDetails.estimatedWaitMinutes + ' min',
                     date: dateStr,
-                    doctorName: doctor?.fullName, // Pass doctor name
-                    clinicName: doctor?.clinicName || doctor?.clinic, // Pass clinic name (handle different sources)
-                    clinicAddress: doctor?.clinicAddress || doctor?.address // Pass clinic address
+                    doctorName: doctor?.fullName || doctor?.FullName, // Pass doctor name
+                    clinicName: doctor?.clinicName || doctor?.ClinicName || doctor?.clinic, // Pass clinic name
+                    clinicAddress: doctor?.clinicAddress || doctor?.ClinicAddress || doctor?.address || doctor?.Address // Pass clinic address with fallbacks
                 });
 
             } catch (error) {
@@ -287,7 +292,7 @@ export default function BookTokenScreen({ navigation, route }) {
     return (
         <SafeAreaView style={styles.container}>
             {/* Header */}
-            <View style={styles.header}>
+            <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
                 <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
                     <Ionicons name="chevron-back" size={24} color="white" />
                 </TouchableOpacity>
@@ -454,7 +459,7 @@ const styles = StyleSheet.create({
     },
     header: {
         backgroundColor: colors.header, // Deep Teal
-        paddingVertical: 16,
+        paddingBottom: 16,
         paddingHorizontal: 20,
         flexDirection: 'row',
         alignItems: 'center',

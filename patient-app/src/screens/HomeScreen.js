@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-    StyleSheet,
-    Text,
     View,
     SafeAreaView,
     Image,
@@ -10,8 +8,11 @@ import {
     Platform,
     Dimensions,
     StatusBar,
-    FlatList
+    FlatList,
+    StyleSheet,
+    Text
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../utils/colors';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLocalization } from '../context/LocalizationContext';
@@ -20,148 +21,138 @@ import BookingTypeModal from '../components/BookingTypeModal';
 import { getDoctorsForHome, getQueueStatus } from '../api';
 
 const { width } = Dimensions.get('window');
-const STATUSBAR_HEIGHT = Platform.OS === 'android' ? StatusBar.currentHeight || 35 : 0;
 
 export default function HomeScreen({ navigation }) {
-    const { t } = useLocalization();
-    const { getSavedPatients } = useUser();
-    const [isBookingModalVisible, setIsBookingModalVisible] = useState(false);
+    const insets = useSafeAreaInsets();
+    const statusBarHeight = insets.top > 0 ? insets.top : (Platform.OS === 'android' ? StatusBar.currentHeight || 35 : 0);
+    const headerHeight = 170 + statusBarHeight;
 
-    // 🔹 All doctors for slider
+    const { t } = useLocalization();
+    const { userData } = useUser();
     const [doctors, setDoctors] = useState([]);
     const [isDoctorLoading, setIsDoctorLoading] = useState(true);
-
-    // 🔹 Queue status data
+    const [activeDoctorIndex, setActiveDoctorIndex] = useState(0);
     const [queueStatus, setQueueStatus] = useState({
-        currentToken: null,
-        nextAvailableToken: null,
+        currentToken: 'N/A',
+        nextAvailableToken: 'N/A',
         estimatedWaitTime: 0,
         totalInQueue: 0,
         progressPercentage: 0
     });
-    const [isQueueLoading, setIsQueueLoading] = useState(true);
+    const [isQueueLoading, setIsQueueLoading] = useState(false);
+    const [isBookingModalVisible, setIsBookingModalVisible] = useState(false);
 
-    // Load doctors when screen mounts
+    // Viewability Config for Carousel
+    const onViewableItemsChanged = useRef(({ viewableItems }) => {
+        if (viewableItems.length > 0) {
+            setActiveDoctorIndex(viewableItems[0].index || 0);
+        }
+    }).current;
+
+    const viewabilityConfig = useRef({
+        itemVisiblePercentThreshold: 50
+    }).current;
+
+    // Fetch Doctors
     useEffect(() => {
-        const loadDoctors = async () => {
-            try {
-                if (typeof getDoctorsForHome !== 'function') {
-                    console.error("CRITICAL: getDoctorsForHome is not a function");
-                    return;
-                }
-
-                const list = await getDoctorsForHome();
-                if (list && list.length > 0) {
-                    // Normalize keys (Backend is PascalCase, UI expects camelCase)
-                    const normalizedList = list.map((doc, index) => ({
-                        ...doc,
-                        doctorId: doc.DoctorId || doc.doctorId,
-                        uniqueId: `${doc.DoctorId || doc.doctorId}_${index}`, // Unique key for FlatList
-                        fullName: doc.FullName || doc.fullName,
-                        phoneNumber: doc.PhoneNumber || doc.phoneNumber,
-                        email: doc.Email || doc.email,
-                        specialization: doc.Specialization || doc.specialization,
-                        licenseNumber: doc.LicenseNumber || doc.licenseNumber,
-                        clinicName: doc.ClinicName || doc.clinicName,
-                        clinicAddress: doc.ClinicAddress || doc.clinicAddress,
-                        experienceYears: doc.ExperienceYears || doc.experienceYears,
-                        profileImage: doc.ProfilePhotoUrl || doc.ProfileImage || doc.profileImage, // Map profile image from DB column ProfilePhotoUrl
-                    }));
-
-                    setDoctors(normalizedList); // show all doctors as cards
-                    // Load queue status for first doctor
-                    loadQueueStatus(normalizedList[0].doctorId);
-                }
-            } catch (err) {
-                console.error("Error loading doctors:", err);
-            } finally {
-                setIsDoctorLoading(false);
-            }
-        };
-
         loadDoctors();
     }, []);
 
-    // Load queue status for a specific doctor
-    const loadQueueStatus = async (doctorId) => {
-        try {
-            setIsQueueLoading(true);
-            if (typeof getQueueStatus !== 'function') {
-                console.error("CRITICAL: getQueueStatus is not a function");
-                return;
+    // Refresh Queue Status when active doctor changes
+    useEffect(() => {
+        if (doctors.length > 0) {
+            const doctorId = doctors[activeDoctorIndex]?.doctorId;
+            if (doctorId) {
+                fetchQueueStatus(doctorId);
             }
+        }
+    }, [activeDoctorIndex, doctors]);
+
+    const loadDoctors = async () => {
+        setIsDoctorLoading(true);
+        try {
+            const docs = await getDoctorsForHome();
+            // Ensure docs is an array and add uniqueId if missing
+            const validDocs = Array.isArray(docs) ? docs : [];
+            const enhancedDocs = validDocs.map((d, index) => ({
+                ...d,
+                uniqueId: d.uniqueId || d.doctorId?.toString() || d.DoctorId?.toString() || index.toString(),
+                fullName: d.fullName || d.FullName,
+                specialization: d.specialization || d.Specialization,
+                profileImage: d.profileImage || d.ProfileImage,
+                experienceYears: d.experienceYears || d.ExperienceYears,
+                clinicName: d.clinicName || d.ClinicName,
+                clinicAddress: d.clinicAddress || d.ClinicAddress,
+                doctorId: d.doctorId || d.DoctorId
+            }));
+            setDoctors(enhancedDocs);
+        } catch (error) {
+            console.error("Failed to load doctors", error);
+            setDoctors([]);
+        } finally {
+            setIsDoctorLoading(false);
+        }
+    };
+
+    const fetchQueueStatus = async (doctorId) => {
+        setIsQueueLoading(true);
+        try {
             const status = await getQueueStatus(doctorId);
-            setQueueStatus(status);
-        } catch (err) {
-            console.error("Error loading queue status:", err);
+            // Ensure status has defaults
+            setQueueStatus({
+                currentToken: status.currentToken || 'N/A',
+                nextAvailableToken: status.nextAvailableToken || 'N/A',
+                estimatedWaitTime: status.estimatedWaitTime || 0,
+                totalInQueue: status.totalInQueue || 0,
+                progressPercentage: status.progressPercentage || 0
+            });
+        } catch (error) {
+            console.error("Failed to load queue status", error);
+            setQueueStatus({
+                currentToken: 'N/A',
+                nextAvailableToken: 'N/A',
+                estimatedWaitTime: 0,
+                totalInQueue: 0,
+                progressPercentage: 0
+            });
         } finally {
             setIsQueueLoading(false);
         }
     };
 
-    const [selectedDoctor, setSelectedDoctor] = useState(null);
-
-    const handleBookToken = (doctor = null) => {
-        setSelectedDoctor(doctor);
+    const handleBookToken = (doctor) => {
+        // Show modal to choose 'Self' or 'Other'
         setIsBookingModalVisible(true);
     };
 
     const handleSelectMyself = () => {
         setIsBookingModalVisible(false);
-        // Navigate to BookToken with context
-        navigation.navigate('BookToken', {
-            bookingFor: 'self',
-            doctor: selectedDoctor || doctors[0] // Fallback if handled generically
-        });
+        const doctor = doctors[activeDoctorIndex];
+        if (doctor) {
+            navigation.navigate('BookToken', {
+                doctor: doctor,
+                bookingFor: 'self'
+            });
+        }
     };
 
     const handleSelectSomeoneElse = () => {
         setIsBookingModalVisible(false);
-        // Navigate to BookToken (Select Slot first, then details)
-        navigation.navigate('BookToken', {
-            bookingFor: 'other',
-            doctor: selectedDoctor || doctors[0]
-        });
-    };
-
-    const [activeDoctorIndex, setActiveDoctorIndex] = useState(0);
-
-    // Auto-refresh queue status for the ACTIVE doctor
-    useEffect(() => {
-        if (doctors.length === 0) return;
-
-        const currentDoctor = doctors[activeDoctorIndex];
-        if (!currentDoctor) return;
-
-        // Initial load
-        loadQueueStatus(currentDoctor.doctorId);
-
-        // Poll every 10 seconds
-        const interval = setInterval(() => {
-            loadQueueStatus(currentDoctor.doctorId);
-        }, 10000);
-
-        return () => clearInterval(interval);
-    }, [activeDoctorIndex, doctors.length]); // ✅ Use doctors.length instead of doctors array
-
-    // Stable reference for viewability config
-    const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 80 }).current;
-
-    const onViewableItemsChanged = useRef(({ viewableItems }) => {
-        if (viewableItems && viewableItems.length > 0) {
-            // Find the item that is most visible (closest to center?)
-            // With threshold 80, usually only one is returned.
-            const targetItem = viewableItems[0];
-            if (targetItem && targetItem.index !== null && targetItem.index !== activeDoctorIndex) {
-                setActiveDoctorIndex(targetItem.index);
-            }
+        const doctor = doctors[activeDoctorIndex];
+        if (doctor) {
+            // Navigate to BookToken with bookingFor='other'
+            navigation.navigate('BookToken', {
+                doctor: doctor,
+                bookingFor: 'other'
+            });
         }
-    }).current;
-
+    };
+    // ...
+    // ... (inside return)
     return (
         <View style={styles.container}>
             {/* Orange Header Background */}
-            <View style={styles.headerBackground}>
+            <View style={[styles.headerBackground, { height: headerHeight, paddingTop: statusBarHeight }]}>
                 <SafeAreaView style={styles.headerSafeArea}>
                     <View style={styles.headerContent}>
                         <View>
@@ -175,7 +166,7 @@ export default function HomeScreen({ navigation }) {
             <ScrollView
                 contentContainerStyle={styles.scrollContainer}
                 showsVerticalScrollIndicator={false}
-                style={styles.scrollView}
+                style={{ flex: 1, paddingTop: 140 + statusBarHeight }}
             >
 
                 {/* 🔹 Doctor / Clinic Info Cards – horizontal slider */}
@@ -199,13 +190,8 @@ export default function HomeScreen({ navigation }) {
                             viewabilityConfig={viewabilityConfig}
                             renderItem={({ item: doc }) => (
                                 <View style={styles.doctorCardWrapper}>
-                                    <TouchableOpacity
-                                        style={styles.doctorCard}
-                                        activeOpacity={0.9}
-                                        onPress={() => {
-                                            setIsBookingModalVisible(true);
-                                        }}
-                                    >
+                                    {/* Changed TouchableOpacity to View to disable whole card click */}
+                                    <View style={styles.doctorCard}>
                                         <View style={styles.doctorInfoRow}>
                                             <View style={styles.imageContainer}>
                                                 <Image
@@ -267,7 +253,7 @@ export default function HomeScreen({ navigation }) {
                                         >
                                             <Text style={{ color: colors.buttonText, fontWeight: 'bold' }}>Book Appointment</Text>
                                         </TouchableOpacity>
-                                    </TouchableOpacity>
+                                    </View>
                                 </View>
                             )}
                         />
@@ -399,7 +385,6 @@ const styles = StyleSheet.create({
     },
     headerBackground: {
         backgroundColor: colors.header, // Deep Teal
-        height: 170 + STATUSBAR_HEIGHT,
         borderBottomLeftRadius: 30,
         borderBottomRightRadius: 30,
         position: 'absolute',
@@ -407,7 +392,6 @@ const styles = StyleSheet.create({
         left: 0,
         right: 0,
         zIndex: 0,
-        paddingTop: STATUSBAR_HEIGHT,
     },
     headerSafeArea: {
         flex: 1,
@@ -426,10 +410,7 @@ const styles = StyleSheet.create({
         fontSize: 14,
         color: 'rgba(255,255,255,0.9)',
     },
-    scrollView: {
-        flex: 1,
-        paddingTop: 140 + STATUSBAR_HEIGHT,
-    },
+
     scrollContainer: {
         paddingHorizontal: 20,
         paddingBottom: 20,

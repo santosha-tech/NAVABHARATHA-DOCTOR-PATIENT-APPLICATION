@@ -11,7 +11,7 @@ const Footer = () => {
 
 const styles = StyleSheet.create({
     container: {
-        backgroundColor: '#050A18', // Dark background
+        backgroundColor: '#005454', // Deep Teal Footer
         paddingVertical: 15,
         alignItems: 'center',
         justifyContent: 'center',

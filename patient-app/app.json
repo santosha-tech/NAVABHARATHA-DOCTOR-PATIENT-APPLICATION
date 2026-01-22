@@ -21,7 +21,6 @@
     },
     "android": {
       "package": "com.tokensboy.patient",
-      "googleServicesFile": "./google-services.json",
       "permissions": [
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.VIBRATE",

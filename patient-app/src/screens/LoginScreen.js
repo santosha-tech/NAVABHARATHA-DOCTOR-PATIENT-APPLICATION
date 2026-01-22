@@ -6,10 +6,19 @@ import { useUser } from '../context/UserContext';
 import { loginPatient, verifyPatientOtp, API_BASE_URL } from '../api';
 import OtpModal from '../components/OtpModal';
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 export default function LoginScreen({ navigation }) {
     const { updateUserData } = useUser();
     const [phoneNumber, setPhoneNumber] = useState('');
     const [isLoading, setIsLoading] = useState(false);
+    const insets = useSafeAreaInsets();
+
+    // ... state ...
+
+    // ... functions ...
+
+    // ... (keep logic same)
 
     // OTP Modal state
     const [showOtpModal, setShowOtpModal] = useState(false);
@@ -17,7 +26,6 @@ export default function LoginScreen({ navigation }) {
     const [generatedOtp, setGeneratedOtp] = useState('');
 
     const handleSendOtp = async () => {
-
 
 
         // Validation
@@ -103,7 +111,7 @@ export default function LoginScreen({ navigation }) {
     };
 
     return (
-        <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView style={[styles.safeArea, { paddingTop: insets.top }]}>
             <StatusBar style="dark" />
             <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -176,7 +184,6 @@ const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
         backgroundColor: colors.background,
-        paddingTop: Platform.OS === 'android' ? 35 : 0,
     },
     keyboardAvoidingView: {
         flex: 1,

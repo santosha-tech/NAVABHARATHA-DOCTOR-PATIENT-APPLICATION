@@ -7,14 +7,17 @@ import { registerPatient, verifyPatientOtp, loginPatient } from '../api';
 import OtpModal from '../components/OtpModal';
 
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 export default function SignUpScreen({ navigation }) {
     const { updateUserData } = useUser();
     const [name, setName] = useState('');
     const [phone, setPhone] = useState('');
     const [email, setEmail] = useState('');
     const [age, setAge] = useState('');
-    const [gender, setGender] = useState('Male');
+    const [gender, setGender] = useState(null); // Changed default from 'Male' to null
     const [isLoading, setIsLoading] = useState(false);
+    const insets = useSafeAreaInsets();
 
     // OTP Modal state
     const [showOtpModal, setShowOtpModal] = useState(false);
@@ -38,16 +41,40 @@ export default function SignUpScreen({ navigation }) {
 
 
         // Validation
-        if (!name || !phone || !age) {
+        if (!name || !phone || !age || !gender) {
 
-            Alert.alert('Error', 'Please fill in all required fields.');
+            Alert.alert('Error', 'Please fill in all required fields (including Gender).');
             return;
         }
 
-        if (phone.length < 10) {
-
-            Alert.alert('Error', 'Please enter a valid phone number.');
+        // Mobile Number Validation
+        if (phone.length !== 10) {
+            Alert.alert('Error', 'Mobile number must be exactly 10 digits.');
             return;
+        }
+        if (!/^[6-9]\d{9}$/.test(phone)) {
+            Alert.alert('Error', 'Please enter a valid mobile number starting with 6, 7, 8, or 9.');
+            return;
+        }
+        if (/^(\d)\1{9}$/.test(phone)) {
+            Alert.alert('Error', 'Mobile number cannot have the same digit repeated 10 times.');
+            return;
+        }
+
+        // Age Validation
+        const ageNum = Number(age);
+        if (isNaN(ageNum) || ageNum < 1 || ageNum > 120) {
+            Alert.alert('Error', 'Please enter a valid Age between 1 and 120.');
+            return;
+        }
+
+        // Email Validation (only if provided)
+        if (email.length > 0) {
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(email)) {
+                Alert.alert('Error', 'Please enter a valid email address.');
+                return;
+            }
         }
 
 
@@ -57,7 +84,7 @@ export default function SignUpScreen({ navigation }) {
             const result = await registerPatient({
                 fullName: name,
                 phoneNumber: phone,
-                email,
+                email: email.toLowerCase(), // Ensure email is sent as lowercase
                 age: Number(age),
                 gender,
             });
@@ -110,7 +137,7 @@ export default function SignUpScreen({ navigation }) {
 
 
     return (
-        <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView style={[styles.safeArea, { paddingTop: insets.top }]}>
             <StatusBar style="dark" />
             <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -144,7 +171,11 @@ export default function SignUpScreen({ navigation }) {
                                     placeholder="Enter your full name"
                                     placeholderTextColor="#999"
                                     value={name}
-                                    onChangeText={setName}
+                                    onChangeText={(text) => {
+                                        // Only allow alphabets (uppercase and lowercase) and spaces
+                                        const filteredText = text.replace(/[^a-zA-Z\s]/g, '');
+                                        setName(filteredText);
+                                    }}
                                 />
                             </View>
 
@@ -157,7 +188,11 @@ export default function SignUpScreen({ navigation }) {
                                     placeholderTextColor="#999"
                                     keyboardType="phone-pad"
                                     value={phone}
-                                    onChangeText={setPhone}
+                                    onChangeText={(text) => {
+                                        // Only allow numeric input
+                                        const numericText = text.replace(/[^0-9]/g, '');
+                                        setPhone(numericText);
+                                    }}
                                     maxLength={10}
                                 />
                             </View>
@@ -173,6 +208,7 @@ export default function SignUpScreen({ navigation }) {
                                     value={email}
                                     onChangeText={setEmail}
                                     autoCapitalize="none"
+                                    autoCorrect={false}
                                 />
                             </View>
 
@@ -246,7 +282,6 @@ const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
         backgroundColor: colors.background,
-        paddingTop: Platform.OS === 'android' ? 35 : 0,
     },
     keyboardAvoidingView: {
         flex: 1,
@@ -287,11 +322,9 @@ const styles = StyleSheet.create({
         backgroundColor: colors.white,
         borderRadius: 20,
         padding: 24,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 8,
-        elevation: 4,
+        // Removed shadow props as per requirement
+        borderWidth: 1, // Optional: adding border to define the card area without shadow
+        borderColor: '#eee',
     },
     title: {
         fontSize: 24,

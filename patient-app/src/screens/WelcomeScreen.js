@@ -5,9 +5,12 @@ import { colors } from '../utils/colors';
 
 const { width } = Dimensions.get('window');
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 export default function WelcomeScreen({ navigation }) {
+    const insets = useSafeAreaInsets();
     return (
-        <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView style={[styles.safeArea, { paddingTop: insets.top }]}>
             <StatusBar style="dark" />
             <ScrollView contentContainerStyle={styles.scrollContainer} bounces={false}>
 
@@ -70,7 +73,6 @@ const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
         backgroundColor: colors.background,
-        paddingTop: Platform.OS === 'android' ? 35 : 0,
     },
     scrollContainer: {
         flexGrow: 1,

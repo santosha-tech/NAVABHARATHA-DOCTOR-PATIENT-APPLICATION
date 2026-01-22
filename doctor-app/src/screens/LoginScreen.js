@@ -57,10 +57,8 @@ const LoginScreen = ({ navigation }) => {
                     console.error("Push Token Error in LoginScreen:", err);
                 }
 
-                navigation.reset({
-                    index: 0,
-                    routes: [{ name: 'Dashboard' }],
-                });
+                // FIX: Navigation is handled automatically by AppNavigator when 'doctor' state updates in Context
+                console.log("Context updated, AppNavigator should switch to Dashboard stack automatically.");
             }
         } catch (error) {
             console.error("Login Error:", error);

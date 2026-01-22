@@ -6,10 +6,12 @@ import { useUser } from '../context/UserContext';
 import { useLocalization } from '../context/LocalizationContext';
 import * as ImagePicker from 'expo-image-picker';
 import { updatePatientProfile } from '../api';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function EditProfileScreen({ navigation }) {
     const { userData, updateUserData } = useUser();
     const { t } = useLocalization();
+    const insets = useSafeAreaInsets();
 
     const [name, setName] = useState(userData.name || '');
     const [phone, setPhone] = useState(userData.phone || '');
@@ -69,7 +71,7 @@ export default function EditProfileScreen({ navigation }) {
                 patientId: userData.patientId, // Ensure patientId is in context
                 fullName: name,
                 phoneNumber: phone,
-                email: email,
+                email: email.trim().toLowerCase(),
                 age: age,
                 gender: gender,
                 profileImage: profileImage
@@ -107,7 +109,7 @@ export default function EditProfileScreen({ navigation }) {
                 style={{ flex: 1 }}
             >
                 {/* Header */}
-                <View style={styles.header}>
+                <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
                     <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
                         <Ionicons name="arrow-back" size={24} color={colors.white} />
                     </TouchableOpacity>
@@ -118,16 +120,18 @@ export default function EditProfileScreen({ navigation }) {
                 <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
                     {/* Avatar Edit */}
                     <View style={styles.avatarContainer}>
-                        <View style={styles.avatar}>
-                            {profileImage ? (
-                                <Image source={{ uri: profileImage }} style={styles.avatarImage} />
-                            ) : (
-                                <Ionicons name="person" size={40} color={colors.primary} />
-                            )}
+                        <View style={styles.avatarWrapper}>
+                            <View style={styles.avatar}>
+                                {profileImage ? (
+                                    <Image source={{ uri: profileImage }} style={styles.avatarImage} />
+                                ) : (
+                                    <Ionicons name="person" size={40} color={colors.primary} />
+                                )}
+                            </View>
+                            <TouchableOpacity style={styles.cameraButton} onPress={pickImage}>
+                                <Ionicons name="camera" size={16} color={colors.white} />
+                            </TouchableOpacity>
                         </View>
-                        <TouchableOpacity style={styles.cameraButton} onPress={pickImage}>
-                            <Ionicons name="camera" size={16} color={colors.white} />
-                        </TouchableOpacity>
                     </View>
 
                     <View style={styles.form}>
@@ -164,6 +168,7 @@ export default function EditProfileScreen({ navigation }) {
                                 placeholder="Enter email address"
                                 keyboardType="email-address"
                                 autoCapitalize="none"
+                                autoCorrect={false}
                             />
                         </View>
 
@@ -219,7 +224,6 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: 20,
-        paddingTop: 40, // Adjust for status bar
         paddingBottom: 20,
     },
     backButton: {
@@ -236,6 +240,11 @@ const styles = StyleSheet.create({
     avatarContainer: {
         alignItems: 'center',
         marginBottom: 30,
+        // Removed position: relative from here
+    },
+    avatarWrapper: {
+        width: 100,
+        height: 100,
         position: 'relative',
     },
     avatar: {
@@ -252,7 +261,7 @@ const styles = StyleSheet.create({
         shadowOpacity: 0.1,
         shadowRadius: 4,
         elevation: 3,
-        overflow: 'hidden', // Added to clip image
+        overflow: 'hidden',
     },
     avatarImage: {
         width: '100%',
@@ -261,7 +270,7 @@ const styles = StyleSheet.create({
     cameraButton: {
         position: 'absolute',
         bottom: 0,
-        right: '35%', // Adjust based on avatar size
+        right: 0, // Now 0 relative to the 100px wrapper
         backgroundColor: colors.primary,
         width: 30,
         height: 30,

@@ -4,6 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../utils/colors';
 import { useUser } from '../context/UserContext';
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 const PatientCard = ({ patient, onPress }) => {
     return (
         <TouchableOpacity style={styles.patientCard} onPress={() => onPress(patient)}>
@@ -28,6 +30,7 @@ const PatientCard = ({ patient, onPress }) => {
 
 export default function SavedPatientsScreen({ navigation }) {
     const { savedPatients } = useUser();
+    const insets = useSafeAreaInsets();
 
     const handleSelectPatient = (patient) => {
         // Navigate to BookToken with selected patient details
@@ -49,7 +52,7 @@ export default function SavedPatientsScreen({ navigation }) {
     return (
         <SafeAreaView style={styles.container}>
             {/* Header */}
-            <View style={styles.header}>
+            <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
                 <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
                     <Ionicons name="arrow-back" size={24} color="white" />
                 </TouchableOpacity>

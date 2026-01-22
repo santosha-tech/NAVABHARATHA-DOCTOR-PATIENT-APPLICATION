@@ -4,8 +4,7 @@ import { colors } from '../utils/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { useUser } from '../context/UserContext';
 import { useLocalization } from '../context/LocalizationContext';
-
-const STATUSBAR_HEIGHT = Platform.OS === 'android' ? StatusBar.currentHeight || 35 : 0;
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const SectionHeader = ({ title }) => (
     <Text style={styles.sectionHeader}>{title}</Text>
@@ -47,6 +46,7 @@ const SettingItem = ({ icon, title, subtitle, hasSwitch, value, onValueChange, h
 export default function ProfileScreen({ navigation }) {
     const { userData, updateUserData, logout } = useUser();
     const { t } = useLocalization();
+    const insets = useSafeAreaInsets();
     const [pushNotifications, setPushNotifications] = useState(true);
     const [bookingConfirmations, setBookingConfirmations] = useState(true);
     const [appointmentReminders, setAppointmentReminders] = useState(true);
@@ -57,7 +57,7 @@ export default function ProfileScreen({ navigation }) {
     return (
         <SafeAreaView style={styles.container}>
             {/* Header */}
-            <View style={styles.header}>
+            <View style={[styles.header, { paddingTop: insets.top + 15 }]}>
                 <Text style={styles.headerTitle}>{t('profileSettings')}</Text>
                 <Text style={styles.headerSubtitle}>{t('manageAccount')}</Text>
             </View>
@@ -159,7 +159,6 @@ const styles = StyleSheet.create({
     header: {
         backgroundColor: colors.primary,
         paddingHorizontal: 20,
-        paddingTop: 15 + STATUSBAR_HEIGHT,
         paddingBottom: 20,
         borderBottomLeftRadius: 20,
         borderBottomRightRadius: 20,

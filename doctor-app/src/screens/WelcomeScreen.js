@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
     card: {
         width: Math.min(width * 0.65, 300),
         aspectRatio: 0.95,
-        backgroundColor: colors.background,
+        backgroundColor: colors.cardBackground,
         borderRadius: 24,
         justifyContent: 'center',
         alignItems: 'center',

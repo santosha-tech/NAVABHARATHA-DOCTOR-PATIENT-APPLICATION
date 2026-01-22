@@ -2028,12 +2028,59 @@ app.post("/api/navabharath/doctor/schedule/override", async (req, res) => {
         const { doctorId, date, morningStart, morningEnd, eveningStart, eveningEnd, type } = req.body;
         const pool = await getPool();
 
-        // Deactivate all slots ONLY if NOT Extended Hours (i.e. if Replacing or Closing)
-        // Deactivate all slots ONLY if NOT Extended Hours (i.e. if Replacing or Closing)
-        if (type !== 'Extended Hours') {
+        if (type === 'Emergency') {
+            // --- EMERGENCY MODE: BLACKOUT / CANCELLATION ---
+            // The input times represent the UNAVAILABLE period.
+            // Action: Cancel tokens in this range AND Deactivate slots.
+
+            const ranges = [];
+            if (morningStart && morningEnd) ranges.push({ start: morningStart, end: morningEnd });
+            if (eveningStart && eveningEnd) ranges.push({ start: eveningStart, end: eveningEnd });
+
+            for (const range of ranges) {
+                // 1. Cancel Tokens in Range
+                await pool.request()
+                    .input("Did", doctorId)
+                    .input("Date", date)
+                    .input("Start", range.start) // HH:mm
+                    .input("End", range.end)     // HH:mm
+                    .query(`
+                        UPDATE T
+                        SET T.Status = 'Cancelled'
+                        FROM dbo.Tokens T
+                        JOIN dbo.Slots S ON T.SlotId = S.SlotId
+                        WHERE T.DoctorId = @Did 
+                          AND S.SlotDate = @Date
+                          AND T.Status NOT IN ('Cancelled', 'Completed')
+                          AND CAST(S.StartTime AS TIME) >= CAST(@Start AS TIME)
+                          AND CAST(S.StartTime AS TIME) < CAST(@End AS TIME)
+                    `);
+
+                // 2. Deactivate Slots in Range
+                await pool.request()
+                    .input("Did", doctorId)
+                    .input("Date", date)
+                    .input("Start", range.start)
+                    .input("End", range.end)
+                    .query(`
+                        UPDATE dbo.Slots
+                        SET IsActive = 0
+                        WHERE DoctorId = @Did 
+                          AND SlotDate = @Date
+                          AND CAST(StartTime AS TIME) >= CAST(@Start AS TIME)
+                          AND CAST(StartTime AS TIME) < CAST(@End AS TIME)
+                    `);
+            }
+            // Emergency Mode does NOT generate new slots.
+
+        } else if (type === 'Extended Hours') {
+            // --- EXTENDED HOURS: Add Slots (Handled by generator below) ---
+
+        } else {
+            // --- MANUAL / OTHER: REPLACE SCHEDULE (LEGACY) ---
+            // Wipes existing empty slots and replaces with new range.
+
             // 1. Delete Unbooked Slots (Clean Slate)
-            // First, delete cancelled tokens associated with the slots we are about to delete
-            // This prevents FK_Tokens_Slots_SlotId conflicts
             await pool.request()
                 .input("Did", doctorId)
                 .input("Date", date)
@@ -2067,28 +2114,12 @@ app.post("/api/navabharath/doctor/schedule/override", async (req, res) => {
                 `);
         }
 
-        // Generate new slots for the override ranges
-        const intervals = [];
-        // Directly use strings from request body, assuming they are "HH:mm"
-        if (morningStart && morningEnd) intervals.push({ start: morningStart, end: morningEnd });
-        if (eveningStart && eveningEnd) intervals.push({ start: eveningStart, end: eveningEnd });
-
-        // Helper: Minutes Math
-        const toMinutes = (timeStr) => {
-            const [h, m] = timeStr.split(':').map(Number);
-            return h * 60 + m;
-        };
-        const toTimeStr = (totalMins) => {
-            const h = Math.floor(totalMins / 60);
-            const m = totalMins % 60;
-            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-        };
-
+        // Generate new slots for the override ranges (ONLY IF NOT EMERGENCY)
+        // 1. Fetch MaxTokens (Common for all types)
         const settings = await pool.request().input("Did", doctorId).query("SELECT MaxTokensPerSlot FROM dbo.DoctorScheduleSettings WHERE DoctorId=@Did");
         const maxTokens = settings.recordset[0]?.MaxTokensPerSlot || 1;
 
-        // --- NEW: UPSERT Override Info to DoctorDateSchedules ---
-        // This ensures GET /settings returns the override info for the UI
+        // 2. UPSERT Override Info to DoctorDateSchedules (ALWAYS RUNS)
         const checkSched = await pool.request()
             .input("Did", doctorId)
             .input("Date", date)
@@ -2104,7 +2135,7 @@ app.post("/api/navabharath/doctor/schedule/override", async (req, res) => {
                 .input("ES", eveningStart || null)
                 .input("EE", eveningEnd || null)
                 .input("Type", type || 'Manual Override')
-                .input("Reason", req.body.overrideReason || null) // Assuming overrideReason is in body
+                .input("Reason", req.body.overrideReason || null)
                 .input("Max", maxTokens)
                 .query(`
                     UPDATE dbo.DoctorDateSchedules 
@@ -2129,41 +2160,58 @@ app.post("/api/navabharath/doctor/schedule/override", async (req, res) => {
                     VALUES (@Did, @Date, @MS, @ME, @ES, @EE, @Max, @Type, @Reason)
                 `);
         }
-        // --------------------------------------------------------
 
-        const slotDuration = 5;
+        // 3. Generate new slots for the override ranges (ONLY IF NOT EMERGENCY)
+        if (type !== 'Emergency') {
+            const intervals = [];
+            if (morningStart && morningEnd) intervals.push({ start: morningStart, end: morningEnd });
+            if (eveningStart && eveningEnd) intervals.push({ start: eveningStart, end: eveningEnd });
 
-        for (const interval of intervals) {
-            let currentMins = toMinutes(interval.start);
-            const endMins = toMinutes(interval.end);
+            // Helper: Minutes Math
+            const toMinutes = (timeStr) => {
+                const [h, m] = timeStr.split(':').map(Number);
+                return h * 60 + m;
+            };
+            const toTimeStr = (totalMins) => {
+                const h = Math.floor(totalMins / 60);
+                const m = totalMins % 60;
+                return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+            };
 
-            while (currentMins < endMins) {
-                const nextMins = currentMins + slotDuration;
-                if (nextMins > endMins) break;
+            const slotDuration = 5;
 
-                const slotStart = toTimeStr(currentMins);
-                const slotEnd = toTimeStr(nextMins);
+            for (const interval of intervals) {
+                let currentMins = toMinutes(interval.start);
+                const endMins = toMinutes(interval.end);
 
-                // Upsert (Active=1)
-                await pool.request()
-                    .input("DoctorId", doctorId)
-                    .input("SlotDate", date)
-                    .input("StartTime", sql.VarChar(5), slotStart)
-                    .input("EndTime", sql.VarChar(5), slotEnd)
-                    .input("MaxTokens", maxTokens)
-                    .query(`
-                        IF NOT EXISTS(SELECT 1 FROM dbo.Slots WHERE DoctorId = @DoctorId AND SlotDate = @SlotDate AND StartTime = @StartTime)
-                        BEGIN
-                            INSERT INTO dbo.Slots(DoctorId, SlotDate, StartTime, EndTime, MaxTokens, IsActive)
-                            VALUES(@DoctorId, @SlotDate, @StartTime, @EndTime, @MaxTokens, 1)
-                        END
-                        ELSE
-                        BEGIN
-                            UPDATE dbo.Slots SET IsActive = 1, MaxTokens = @MaxTokens 
-                            WHERE DoctorId = @DoctorId AND SlotDate = @SlotDate AND StartTime = @StartTime
-                        END
-                    `);
-                currentMins = nextMins;
+                while (currentMins < endMins) {
+                    const nextMins = currentMins + slotDuration;
+                    if (nextMins > endMins) break;
+
+                    const slotStart = toTimeStr(currentMins);
+                    const slotEnd = toTimeStr(nextMins);
+
+                    // Upsert (Active=1)
+                    await pool.request()
+                        .input("DoctorId", doctorId)
+                        .input("SlotDate", date)
+                        .input("StartTime", sql.VarChar(5), slotStart)
+                        .input("EndTime", sql.VarChar(5), slotEnd)
+                        .input("MaxTokens", maxTokens)
+                        .query(`
+                            IF NOT EXISTS(SELECT 1 FROM dbo.Slots WHERE DoctorId = @DoctorId AND SlotDate = @SlotDate AND StartTime = @StartTime)
+                            BEGIN
+                                INSERT INTO dbo.Slots(DoctorId, SlotDate, StartTime, EndTime, MaxTokens, IsActive)
+                                VALUES(@DoctorId, @SlotDate, @StartTime, @EndTime, @MaxTokens, 1)
+                            END
+                            ELSE
+                            BEGIN
+                                UPDATE dbo.Slots SET IsActive = 1, MaxTokens = @MaxTokens 
+                                WHERE DoctorId = @DoctorId AND SlotDate = @SlotDate AND StartTime = @StartTime
+                            END
+                        `);
+                    currentMins = nextMins;
+                }
             }
         }
 
@@ -2506,9 +2554,10 @@ app.get("/api/navabharath/doctor/queue", async (req, res) => {
             .input("SortBy", req.query.sortBy || 'time')
             .query(`
                 SELECT t.*, s.StartTime, s.EndTime,
-                        p.FullName as PatientName, p.PhoneNumber, p.Age, p.Gender,
+                        p.FullName as PatientName, p.PhoneNumber, p.Email, p.Age, p.Gender,
                         CASE WHEN t.ForSomeoneElse = 1 THEN t.GuestName ELSE p.FullName END as DisplayName,
                             CASE WHEN t.ForSomeoneElse = 1 THEN t.GuestPhone ELSE p.PhoneNumber END as DisplayPhone,
+                                CASE WHEN t.ForSomeoneElse = 1 THEN t.GuestEmail ELSE p.Email END as DisplayEmail,
                                 CASE WHEN t.ForSomeoneElse = 1 THEN t.GuestAge ELSE p.Age END as DisplayAge,
                                 CASE WHEN t.ForSomeoneElse = 1 THEN t.GuestGender ELSE p.Gender END as DisplayGender
                 FROM dbo.Tokens t
@@ -2892,7 +2941,7 @@ app.post("/api/navabharath/patients/update-push-token", async (req, res) => {
             .input("PatientId", patientId)
             .input("Token", token)
             .input("Platform", platform || 'android')
-            .query("UPDATE dbo.Patients SET PushToken = @Token, Platform = @Platform WHERE PatientId = @PatientId");
+            .query("UPDATE dbo.Patients SET PushToken = @Token WHERE PatientId = @PatientId");
 
         res.json({ status: "success", message: "Push token updated" });
     } catch (err) {
@@ -2921,7 +2970,7 @@ app.post("/api/navabharath/doctor/update-push-token", async (req, res) => {
             .input("DoctorId", doctorId)
             .input("Token", token)
             .input("Platform", platform || 'android')
-            .query("UPDATE dbo.Doctors SET PushToken = @Token, Platform = @Platform WHERE DoctorId = @DoctorId");
+            .query("UPDATE dbo.Doctors SET PushToken = @Token WHERE DoctorId = @DoctorId");
 
         res.json({ status: "success", message: "Push token updated" });
     } catch (err) {
@@ -3383,6 +3432,11 @@ app.post("/api/navabharath/tokens/book", async (req, res) => {
 
         const newTokenId = insertRes.recordset[0].TokenId;
 
+        // Calculate Date/Time for Notifications
+        const timeString = new Date(slot.StartTime).toLocaleTimeString('en-US', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit', hour12: true });
+        const dateString = new Date(slot.SlotDate).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
+        const formattedDateTime = `${dateString} at ${timeString}`;
+
         // ---------------------------------------------------------
         // 🔔 NOTIFICATION LOGIC: Notify Doctor of New Booking
         // ---------------------------------------------------------
@@ -3400,19 +3454,19 @@ app.post("/api/navabharath/tokens/book", async (req, res) => {
 
             // 2. Insert into Doctor Notifications Table (In-App History)
             const notifTitle = "New Booking 🎫";
-            const notifMsg = `Token #${tokenNumber} booked by ${guestName || (patientId ? 'Patient' : 'Guest')}.`;
+            const notifMsg = `Token #${tokenNumber} booked by ${guestName || (patientId ? 'Patient' : 'Guest')} for ${formattedDateTime}.`;
 
             await pool.request()
                 .input("DocId", doctorId)
                 .input("Title", notifTitle)
                 .input("Message", notifMsg)
                 .input("Type", "success")
-                .query("INSERT INTO dbo.DoctorNotifications (DoctorId, Title, Message, Type) VALUES (@DocId, @Title, @Message, @Type)");
+                .query("INSERT INTO dbo.DoctorNotifications (DoctorId, Title, Message, Type, IsRead, CreatedAt) VALUES (@DocId, @Title, @Message, @Type, 0, SYSDATETIME())");
 
             // 3. Send Push Notification to Doctor
             if (doctorToken) {
                 console.log("DEBUG: Sending Push to Doctor");
-                await sendPushNotification(doctorToken, "New Booking 🎫", `Token #${tokenNumber} booked.`, { tokenId: newTokenId, type: 'new_booking' });
+                await sendPushNotification(doctorToken, notifTitle, notifMsg, { tokenId: newTokenId, type: 'new_booking' });
             }
 
         } catch (notifError) {
@@ -3421,10 +3475,6 @@ app.post("/api/navabharath/tokens/book", async (req, res) => {
         }
         // ---------------------------------------------------------
 
-
-        const timeString = new Date(slot.StartTime).toLocaleTimeString('en-US', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit', hour12: true });
-        const dateString = new Date(slot.SlotDate).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
-        const formattedDateTime = `${dateString} at ${timeString}`;
 
         // Create Notification for Patient (Optional but good UX)
         if (patientId) {
@@ -3435,14 +3485,6 @@ app.post("/api/navabharath/tokens/book", async (req, res) => {
                 .input("Type", "Booking")
                 .query("INSERT INTO dbo.Notifications (PatientId, Title, Message, Type, IsRead, CreatedAt) VALUES (@Pid, @Title, @Message, @Type, 0, SYSDATETIME())");
         }
-
-        // Create Notification for Doctor
-        await pool.request()
-            .input("Did", doctorId)
-            .input("Title", "New Booking")
-            .input("Message", `New token #${tokenNumber} booked for ${formattedDateTime}.`)
-            .input("Type", "Booking")
-            .query("INSERT INTO dbo.DoctorNotifications (DoctorId, Title, Message, Type, IsRead, CreatedAt) VALUES (@Did, @Title, @Message, @Type, 0, SYSDATETIME())");
 
         // --- SEND PUSH NOTIFICATIONS ---
 
@@ -3717,8 +3759,39 @@ const processExpiredSlots = async () => {
     }
 };
 
+// ---------------------------------------------------------
+// NEW: End-of-Day Cleanup (Auto-Cancel leftovers)
+// ---------------------------------------------------------
+const processEndOfDayCleanup = async () => {
+    try {
+        const pool = await getPool();
+        // Update tokens where:
+        // 1. Slot Date is BEFORE Today (Old appointments)
+        // 2. Status is NOT 'Completed' or 'Cancelled' (leftovers)
+        // 3. Set to 'Cancelled'
+
+        const cleanupResult = await pool.request()
+            .query(`
+                UPDATE t
+                SET t.Status = 'Cancelled'
+                OUTPUT INSERTED.TokenId
+                FROM dbo.Tokens t
+                JOIN dbo.Slots s ON t.SlotId = s.SlotId
+                WHERE s.SlotDate < CAST(SYSDATETIME() AS DATE) 
+                  AND t.Status NOT IN ('Completed', 'Cancelled')
+            `);
+
+        if (cleanupResult.recordset.length > 0) {
+            console.log(`[End-Of-Day-Cleanup] Auto-cancelled ${cleanupResult.recordset.length} stale tokens.`);
+        }
+    } catch (err) {
+        console.error("End-Of-Day Cleanup Error:", err);
+    }
+};
+
 const BACKGROUND_JOB_INTERVAL = 60 * 1000; // 1 Minute
 
 setInterval(() => {
     processExpiredSlots();
+    processEndOfDayCleanup();
 }, BACKGROUND_JOB_INTERVAL);

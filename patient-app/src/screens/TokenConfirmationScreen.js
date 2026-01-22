@@ -1,27 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, Text, View, SafeAreaView, TouchableOpacity, ScrollView, Share, Alert, Platform } from 'react-native';
+import { StyleSheet, Text, View, SafeAreaView, TouchableOpacity, ScrollView, Share, Alert, Platform, StatusBar } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../utils/colors';
-// import * as Notifications from 'expo-notifications';
+import * as Calendar from 'expo-calendar';
 
-// Safely import calendar - will be null if not available
-let Calendar = null;
-try {
-    Calendar = require('expo-calendar');
-} catch (error) {
-
-}
-
-// Configure Notification Handler
-// Notifications.setNotificationHandler({
-//     handleNotification: async () => ({
-//         shouldShowAlert: true,
-//         shouldPlaySound: true,
-//         shouldSetBadge: false,
-//     }),
-// });
+// ...
 
 export default function TokenConfirmationScreen({ navigation, route }) {
+    const insets = useSafeAreaInsets();
+    const statusBarHeight = insets.top > 0 ? insets.top : (Platform.OS === 'android' ? StatusBar.currentHeight || 24 : 0);
+
     // Get booking details from navigation params
     const {
         tokenNumber,
@@ -186,7 +175,7 @@ export default function TokenConfirmationScreen({ navigation, route }) {
         <SafeAreaView style={styles.container}>
             <ScrollView showsVerticalScrollIndicator={false}>
                 {/* Success Header */}
-                <View style={styles.successHeader}>
+                <View style={[styles.successHeader, { paddingTop: 40 + statusBarHeight }]}>
                     <View style={styles.checkmarkCircle}>
                         <Ionicons name="checkmark" size={48} color="white" />
                     </View>
@@ -278,7 +267,7 @@ const styles = StyleSheet.create({
     },
     successHeader: {
         backgroundColor: colors.success,
-        paddingVertical: 40,
+        paddingBottom: 40,
         paddingHorizontal: 20,
         alignItems: 'center',
     },
