@@ -283,6 +283,7 @@ export async function getHolidays(doctorId) {
 }
 
 
+
 export async function updateDoctorPushToken(doctorId, token, platform) {
     console.log(`Sending Push Token to Backend: ${token} for Doctor: ${doctorId} Platform: ${platform}`);
     try {
@@ -296,4 +297,14 @@ export async function updateDoctorPushToken(doctorId, token, platform) {
     } catch (error) {
         console.error("Failed to update doctor push token", error);
     }
+}
+
+// 🔥 NEW: Get Reports & Analytics Stats
+export async function getDoctorReports(doctorId) {
+    const res = await fetch(`${API_BASE_URL}/api/navabharath/doctor/reports/stats?doctorId=${encodeURIComponent(doctorId)}`);
+    const data = await res.json();
+    if (!res.ok || data.status !== "success") {
+        throw new Error(data.message || "Failed to load reports");
+    }
+    return data.data; // { daily, weekly, peak, wait }
 }

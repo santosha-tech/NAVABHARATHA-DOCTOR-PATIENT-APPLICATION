@@ -19,6 +19,7 @@ import HelpSupportScreen from '../screens/HelpSupportScreen';
 import TermsConditionsScreen from '../screens/TermsConditionsScreen';
 import PrivacyPolicyScreen from '../screens/PrivacyPolicyScreen';
 import AboutAppScreen from '../screens/AboutAppScreen';
+import ReportsScreen from '../screens/ReportsScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -48,6 +49,7 @@ const AppNavigator = () => {
                         <Stack.Screen name="TermsConditions" component={TermsConditionsScreen} />
                         <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
                         <Stack.Screen name="AboutApp" component={AboutAppScreen} />
+                        <Stack.Screen name="Reports" component={ReportsScreen} />
                     </>
                 ) : (
                     // Auth Stack

@@ -1,27 +1,42 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import ContactModal from './ContactModal';
 import { colors } from '../utils/colors';
 
-const Header = () => {
+const Header = ({ backgroundColor, textColor, title, showBack, navigation }) => {
     const [modalVisible, setModalVisible] = useState(false);
 
     return (
         <>
-            <View style={styles.container}>
-                {/* Logo */}
-                <View style={styles.logoContainer}>
-                    <View style={styles.logoIcon}>
-                        <Image
-                            source={require('../../assets/logo.png')}
-                            style={styles.logoImage}
-                            resizeMode="contain"
-                        />
-                    </View>
+            <View style={[styles.container, backgroundColor && { backgroundColor }]}>
+                {/* Left Side: Back Button OR Logo */}
+                <View style={styles.leftContainer}>
+                    {showBack && navigation ? (
+                        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+                            <Feather name="arrow-left" size={24} color={textColor || colors.textMain} />
+                        </TouchableOpacity>
+                    ) : (
+                        <View style={styles.logoIcon}>
+                            <Image
+                                source={require('../../assets/logo.png')}
+                                style={styles.logoImage}
+                                resizeMode="contain"
+                            />
+                        </View>
+                    )}
+
+                    {/* Title (if present) */}
+                    {title && (
+                        <Text style={[styles.headerTitle, textColor && { color: textColor }]}>
+                            {title}
+                        </Text>
+                    )}
                 </View>
 
+                {/* Right Side: Contact Button */}
                 <TouchableOpacity onPress={() => setModalVisible(true)}>
-                    <Text style={styles.contactText}>Contact</Text>
+                    <Text style={[styles.contactText, textColor && { color: textColor }]}>Contact</Text>
                 </TouchableOpacity>
             </View>
 
@@ -42,9 +57,10 @@ const styles = StyleSheet.create({
         paddingVertical: 15,
         backgroundColor: colors.background,
     },
-    logoContainer: {
+    leftContainer: {
         flexDirection: 'row',
         alignItems: 'center',
+        gap: 15,
     },
     logoIcon: {
         width: 40,
@@ -58,6 +74,15 @@ const styles = StyleSheet.create({
     logoImage: {
         width: '100%',
         height: '100%',
+    },
+    backButton: {
+        padding: 5,
+        marginLeft: -5,
+    },
+    headerTitle: {
+        fontSize: 18,
+        fontWeight: 'bold',
+        color: colors.textMain,
     },
     contactText: {
         fontSize: 16,

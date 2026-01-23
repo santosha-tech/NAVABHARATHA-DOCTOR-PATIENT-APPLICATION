@@ -76,34 +76,7 @@ const SettingsScreen = ({ navigation, route }) => {
     };
 
 
-    // Flip Card Animation State
-    const [flippedCards, setFlippedCards] = useState({
-        dailyReport: false,
-        weeklyTrends: false,
-        peakHours: false,
-        waitTimes: false,
-    });
 
-    const flipAnimations = {
-        dailyReport: useRef(new Animated.Value(0)).current,
-        weeklyTrends: useRef(new Animated.Value(0)).current,
-        peakHours: useRef(new Animated.Value(0)).current,
-        waitTimes: useRef(new Animated.Value(0)).current,
-    };
-
-    const flipCard = (cardKey) => {
-        const isFlipped = flippedCards[cardKey];
-        const toValue = isFlipped ? 0 : 180;
-
-        Animated.spring(flipAnimations[cardKey], {
-            toValue,
-            friction: 8,
-            tension: 10,
-            useNativeDriver: true,
-        }).start();
-
-        setFlippedCards(prev => ({ ...prev, [cardKey]: !isFlipped }));
-    };
 
     return (
         <ScreenWrapper>
@@ -254,6 +227,8 @@ const SettingsScreen = ({ navigation, route }) => {
                                 </TouchableOpacity>
                             </View>
 
+
+
                             {/* Reports & Analytics */}
                             <View style={styles.sectionContainer}>
                                 <Text style={styles.sectionTitle}>Reports & Analytics</Text>
@@ -261,157 +236,57 @@ const SettingsScreen = ({ navigation, route }) => {
                                     {/* Daily Report Card */}
                                     <TouchableOpacity
                                         style={styles.flipCardContainer}
-                                        onPress={() => flipCard('dailyReport')}
-                                        activeOpacity={1}
+                                        onPress={() => navigation.navigate('Reports', { view: 'Daily' })}
+                                        activeOpacity={0.7}
                                     >
-                                        <Animated.View style={[
-                                            styles.flipCard,
-                                            {
-                                                transform: [{
-                                                    rotateY: flipAnimations.dailyReport.interpolate({
-                                                        inputRange: [0, 180],
-                                                        outputRange: ['0deg', '180deg']
-                                                    })
-                                                }]
-                                            }
-                                        ]}>
+                                        <View style={styles.flipCard}>
                                             <View style={styles.cardFront}>
                                                 <Text style={styles.gridIcon}>📊</Text>
                                                 <Text style={styles.gridLabel}>Daily Report</Text>
                                             </View>
-                                        </Animated.View>
-                                        <Animated.View style={[
-                                            styles.flipCard,
-                                            styles.cardBack,
-                                            {
-                                                transform: [{
-                                                    rotateY: flipAnimations.dailyReport.interpolate({
-                                                        inputRange: [0, 180],
-                                                        outputRange: ['180deg', '360deg']
-                                                    })
-                                                }]
-                                            }
-                                        ]}>
-                                            <Text style={styles.comingSoonText}>Coming Soon</Text>
-                                            <Text style={styles.clickToGoBack}>Click to go back</Text>
-                                        </Animated.View>
+                                        </View>
                                     </TouchableOpacity>
 
                                     {/* Weekly Trends Card */}
                                     <TouchableOpacity
                                         style={styles.flipCardContainer}
-                                        onPress={() => flipCard('weeklyTrends')}
-                                        activeOpacity={1}
+                                        onPress={() => navigation.navigate('Reports', { view: 'Weekly' })}
+                                        activeOpacity={0.7}
                                     >
-                                        <Animated.View style={[
-                                            styles.flipCard,
-                                            {
-                                                transform: [{
-                                                    rotateY: flipAnimations.weeklyTrends.interpolate({
-                                                        inputRange: [0, 180],
-                                                        outputRange: ['0deg', '180deg']
-                                                    })
-                                                }]
-                                            }
-                                        ]}>
+                                        <View style={styles.flipCard}>
                                             <View style={styles.cardFront}>
                                                 <Text style={styles.gridIcon}>📈</Text>
                                                 <Text style={styles.gridLabel}>Weekly Trends</Text>
                                             </View>
-                                        </Animated.View>
-                                        <Animated.View style={[
-                                            styles.flipCard,
-                                            styles.cardBack,
-                                            {
-                                                transform: [{
-                                                    rotateY: flipAnimations.weeklyTrends.interpolate({
-                                                        inputRange: [0, 180],
-                                                        outputRange: ['180deg', '360deg']
-                                                    })
-                                                }]
-                                            }
-                                        ]}>
-                                            <Text style={styles.comingSoonText}>Coming Soon</Text>
-                                            <Text style={styles.clickToGoBack}>Click to go back</Text>
-                                        </Animated.View>
+                                        </View>
                                     </TouchableOpacity>
 
                                     {/* Peak Hours Card */}
                                     <TouchableOpacity
                                         style={styles.flipCardContainer}
-                                        onPress={() => flipCard('peakHours')}
-                                        activeOpacity={1}
+                                        onPress={() => navigation.navigate('Reports', { view: 'Peak' })}
+                                        activeOpacity={0.7}
                                     >
-                                        <Animated.View style={[
-                                            styles.flipCard,
-                                            {
-                                                transform: [{
-                                                    rotateY: flipAnimations.peakHours.interpolate({
-                                                        inputRange: [0, 180],
-                                                        outputRange: ['0deg', '180deg']
-                                                    })
-                                                }]
-                                            }
-                                        ]}>
+                                        <View style={styles.flipCard}>
                                             <View style={styles.cardFront}>
                                                 <Text style={styles.gridIcon}>⚡</Text>
                                                 <Text style={styles.gridLabel}>Peak Hours</Text>
                                             </View>
-                                        </Animated.View>
-                                        <Animated.View style={[
-                                            styles.flipCard,
-                                            styles.cardBack,
-                                            {
-                                                transform: [{
-                                                    rotateY: flipAnimations.peakHours.interpolate({
-                                                        inputRange: [0, 180],
-                                                        outputRange: ['180deg', '360deg']
-                                                    })
-                                                }]
-                                            }
-                                        ]}>
-                                            <Text style={styles.comingSoonText}>Coming Soon</Text>
-                                            <Text style={styles.clickToGoBack}>Click to go back</Text>
-                                        </Animated.View>
+                                        </View>
                                     </TouchableOpacity>
 
                                     {/* Wait Times Card */}
                                     <TouchableOpacity
                                         style={styles.flipCardContainer}
-                                        onPress={() => flipCard('waitTimes')}
-                                        activeOpacity={1}
+                                        onPress={() => navigation.navigate('Reports', { view: 'Wait' })}
+                                        activeOpacity={0.7}
                                     >
-                                        <Animated.View style={[
-                                            styles.flipCard,
-                                            {
-                                                transform: [{
-                                                    rotateY: flipAnimations.waitTimes.interpolate({
-                                                        inputRange: [0, 180],
-                                                        outputRange: ['0deg', '180deg']
-                                                    })
-                                                }]
-                                            }
-                                        ]}>
+                                        <View style={styles.flipCard}>
                                             <View style={styles.cardFront}>
                                                 <Text style={styles.gridIcon}>🕒</Text>
                                                 <Text style={styles.gridLabel}>Wait Times</Text>
                                             </View>
-                                        </Animated.View>
-                                        <Animated.View style={[
-                                            styles.flipCard,
-                                            styles.cardBack,
-                                            {
-                                                transform: [{
-                                                    rotateY: flipAnimations.waitTimes.interpolate({
-                                                        inputRange: [0, 180],
-                                                        outputRange: ['180deg', '360deg']
-                                                    })
-                                                }]
-                                            }
-                                        ]}>
-                                            <Text style={styles.comingSoonText}>Coming Soon</Text>
-                                            <Text style={styles.clickToGoBack}>Click to go back</Text>
-                                        </Animated.View>
+                                        </View>
                                     </TouchableOpacity>
                                 </View>
                             </View>

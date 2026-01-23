@@ -899,10 +899,12 @@ async function ensureTables(pool) {
                     GuestAge INT NULL,
                     GuestGender VARCHAR(10) NULL,
                     GuestPhone VARCHAR(20) NULL,
-                    GuestEmail VARCHAR(100) NULL, -- Added GuestEmail
+                    GuestEmail VARCHAR(100) NULL,
                     Relationship VARCHAR(50) NULL,
                     Status VARCHAR(20) DEFAULT 'Booked', -- 'Booked', 'Completed', 'Cancelled', 'InRoom'
-                    CreatedAt DATETIME DEFAULT SYSDATETIME()
+                    CreatedAt DATETIME DEFAULT SYSDATETIME(),
+                    StartedAt DATETIME NULL,
+                    CompletedAt DATETIME NULL
                 )
             END
             ELSE
@@ -911,6 +913,16 @@ async function ensureTables(pool) {
                  IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'Tokens' AND COLUMN_NAME = 'GuestEmail')
                  BEGIN
                      EXEC('ALTER TABLE dbo.Tokens ADD GuestEmail VARCHAR(100) NULL');
+                 END
+                 
+                 -- Migration for Timestamps (Analytics)
+                 IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'Tokens' AND COLUMN_NAME = 'StartedAt')
+                 BEGIN
+                     EXEC('ALTER TABLE dbo.Tokens ADD StartedAt DATETIME NULL');
+                 END
+                 IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'Tokens' AND COLUMN_NAME = 'CompletedAt')
+                 BEGIN
+                     EXEC('ALTER TABLE dbo.Tokens ADD CompletedAt DATETIME NULL');
                  END
             END
 
@@ -2577,6 +2589,189 @@ app.get("/api/navabharath/doctor/queue", async (req, res) => {
     }
 });
 
+// 📊 ANALYTICS & REPORTS API
+app.get("/api/navabharath/doctor/reports/stats", async (req, res) => {
+    try {
+        const { doctorId } = req.query;
+        if (!doctorId) return res.status(400).json({ status: "error", message: "Missing doctorId" });
+
+        const pool = await getPool();
+        const today = new Date().toISOString().split('T')[0];
+
+        // 1. Daily Report (Today)
+        const dailyRes = await pool.request()
+            .input("Did", doctorId)
+            .input("Date", today)
+            .query(`
+                SELECT 
+                    COUNT(*) as Total,
+                    SUM(CASE WHEN Status = 'Completed' THEN 1 ELSE 0 END) as Completed,
+                    SUM(CASE WHEN Status IN ('Booked', 'Pending', 'Waiting', 'InRoom') THEN 1 ELSE 0 END) as Waiting,
+                    SUM(CASE WHEN Status = 'Cancelled' THEN 1 ELSE 0 END) as Cancelled
+                FROM dbo.Tokens t
+                JOIN dbo.Slots s ON t.SlotId = s.SlotId
+                WHERE t.DoctorId = @Did AND s.SlotDate = @Date
+            `);
+        const daily = dailyRes.recordset[0];
+
+        // 2. Weekly Trends (Growth Vision: This Week vs Last Week)
+        // Fetch 14 days of data total
+        const weeklyRes = await pool.request()
+            .input("Did", doctorId)
+            .query(`
+                SELECT 
+                    CAST(s.SlotDate AS DATE) as Date, 
+                    COUNT(*) as Count
+                FROM dbo.Tokens t
+                JOIN dbo.Slots s ON t.SlotId = s.SlotId
+                WHERE t.DoctorId = @Did 
+                  AND s.SlotDate >= DATEADD(day, -13, CAST(GETDATE() AS DATE)) -- Last 14 days
+                  AND t.Status != 'Cancelled'
+                GROUP BY CAST(s.SlotDate AS DATE)
+                ORDER BY Date ASC
+            `);
+
+        const allDays = weeklyRes.recordset; // Should be up to 14 rows
+
+        // Identify Date Ranges
+        const todayDate = new Date();
+        const startOfCurrentWeek = new Date(todayDate);
+        startOfCurrentWeek.setDate(todayDate.getDate() - 6); // Last 7 days including today
+
+        const startOfPrevWeek = new Date(todayDate);
+        startOfPrevWeek.setDate(todayDate.getDate() - 13); // 7 days prior to that
+
+        // Helper to format YYYY-MM-DD
+        const toYMD = (d) => d.toISOString().split('T')[0];
+
+        // Process Data into formatted arrays
+        // We need exactly 7 points for each line to match them (Day 1 vs Day 1)
+        const currentTw = [];
+        const previousTw = [];
+
+        for (let i = 0; i < 7; i++) {
+            // Current Week Day
+            const currD = new Date(startOfCurrentWeek);
+            currD.setDate(currD.getDate() + i);
+            const currStr = toYMD(currD);
+            const currDayName = currD.toLocaleDateString('en-US', { weekday: 'short' });
+
+            // Previous Week Day
+            const prevD = new Date(startOfPrevWeek);
+            prevD.setDate(prevD.getDate() + i);
+            const prevStr = toYMD(prevD);
+
+            // Find counts
+            const currCount = allDays.find(r => toYMD(new Date(r.Date)) === currStr)?.Count || 0;
+            const prevCount = allDays.find(r => toYMD(new Date(r.Date)) === prevStr)?.Count || 0;
+
+            currentTw.push({ label: currDayName, value: currCount, date: currStr });
+            previousTw.push({ label: currDayName, value: prevCount, date: prevStr }); // Label aligned to current week day
+        }
+
+        const weeklyData = { current: currentTw, previous: previousTw };
+
+        // 3. Peak Hours (Aggregate of last 30 days)
+        const peakRes = await pool.request()
+            .input("Did", doctorId)
+            .query(`
+                SELECT 
+                    DATEPART(hour, s.StartTime) as Hour, 
+                    COUNT(*) as Count
+                FROM dbo.Tokens t
+                JOIN dbo.Slots s ON t.SlotId = s.SlotId
+                WHERE t.DoctorId = @Did 
+                  AND s.SlotDate >= DATEADD(day, -30, CAST(GETDATE() AS DATE))
+                  AND t.Status != 'Cancelled'
+                GROUP BY DATEPART(hour, s.StartTime)
+                ORDER BY Count DESC
+            `);
+
+        // 4. Wait Times (Today)
+        // Calculated as: StartedAt - SlotStartTime (roughly) or CreatedAt if walk-in? 
+        // Best metric: Actual Wait = StartedAt - CheckInTime. But we don't have explicit CheckIn.
+        // Let's use: StartedAt - Slot.StartTime (Delay)
+        // Only for tokens that have StartedAt
+        const waitRes = await pool.request()
+            .input("Did", doctorId)
+            .input("Date", today)
+            .query(`
+                SELECT 
+                    AVG(DATEDIFF(minute, CAST(s.StartTime as TIME), CAST(t.StartedAt as TIME))) as AvgDelay
+                FROM dbo.Tokens t
+                JOIN dbo.Slots s ON t.SlotId = s.SlotId
+                WHERE t.DoctorId = @Did 
+                  AND s.SlotDate = @Date
+                  AND t.StartedAt IS NOT NULL
+                  AND CAST(t.StartedAt AS TIME) > CAST(s.StartTime AS TIME) -- Only count delays
+            `);
+
+        // Maximum wait (purely based on current waiting list -> Time since StartTime)
+        // OR historical max delay today
+        const maxWaitRes = await pool.request()
+            .input("Did", doctorId)
+            .input("Date", today)
+            .query(`
+                SELECT TOP 1
+                    DATEDIFF(minute, CAST(s.StartTime as TIME), CAST(GETDATE() AS TIME)) as MaxWaitMins
+                FROM dbo.Tokens t
+                JOIN dbo.Slots s ON t.SlotId = s.SlotId
+                WHERE t.DoctorId = @Did 
+                  AND s.SlotDate = @Date
+                  AND t.Status IN ('Booked', 'Pending', 'Waiting')
+                  AND CAST(s.StartTime as TIME) < CAST(GETDATE() as TIME)
+                ORDER BY s.StartTime ASC
+            `);
+
+        // 5. Efficiency Score (Gamification)
+        const effRes = await pool.request()
+            .input("Did", doctorId)
+            .query(`
+                SELECT AVG(
+                    CASE 
+                        WHEN CAST(t.StartedAt AS TIME) < CAST(s.StartTime AS TIME) THEN 0 
+                        ELSE DATEDIFF(minute, CAST(s.StartTime AS TIME), CAST(t.StartedAt AS TIME))
+                    END
+                ) as AvgDelay
+                FROM dbo.Tokens t
+                JOIN dbo.Slots s ON t.SlotId = s.SlotId
+                WHERE t.DoctorId = @Did 
+                  AND t.Status = 'Completed'
+                  AND CAST(s.SlotDate AS DATE) = CAST(GETDATE() AS DATE)
+                  AND t.StartedAt IS NOT NULL
+            `);
+
+        const avgDelay = effRes.recordset[0]?.AvgDelay || 0;
+        let score = Math.max(0, 100 - avgDelay);
+
+        let grade = 'A+';
+        let color = '#10B981'; // Green
+
+        if (score < 90) { grade = 'A'; color = '#34D399'; }
+        if (score < 80) { grade = 'B'; color = '#FBBF24'; }
+        if (score < 70) { grade = 'C'; color = '#F87171'; }
+        if (score < 50) { grade = 'D'; color = '#EF4444'; }
+
+        res.json({
+            status: "success",
+            data: {
+                daily,
+                weekly: weeklyData,
+                peak: peakRes.recordset,
+                wait: {
+                    avg: waitRes.recordset[0]?.AvgDelay || 0,
+                    max: maxWaitRes.recordset[0]?.MaxWaitMins || 0
+                },
+                efficiency: { score: Math.round(score), grade, color, avgDelay }
+            }
+        });
+
+    } catch (e) {
+        console.error("Reports error:", e);
+        res.status(500).json({ status: "error", message: "Server error" });
+    }
+});
+
 // 6. Update Token Status
 app.post("/api/navabharath/doctor/update-status", async (req, res) => {
     try {
@@ -2594,11 +2789,21 @@ app.post("/api/navabharath/doctor/update-status", async (req, res) => {
         if (tokenRes.recordset.length > 0) {
             const { TokenNumber, DoctorId, PatientId } = tokenRes.recordset[0];
 
-            // 2. Update Token Status in DB
+            // 2. Update Token Status in DB with Timestamps
+            let updateQuery = "UPDATE dbo.Tokens SET Status = @Status";
+
+            if (status === 'Serving' || status === 'InRoom') {
+                updateQuery += ", StartedAt = SYSDATETIME()";
+            } else if (status === 'Completed') {
+                updateQuery += ", CompletedAt = SYSDATETIME()";
+            }
+
+            updateQuery += " WHERE TokenId = @TokenId";
+
             await pool.request()
                 .input("TokenId", tokenId)
                 .input("Status", status)
-                .query("UPDATE dbo.Tokens SET Status = @Status WHERE TokenId = @TokenId");
+                .query(updateQuery);
 
             // 3. Handle Notifications based on Status
             if (PatientId) {
