@@ -9,3 +9,4 @@ yarn-error.log
 *.keystore
 android/app/build/
 ios/Pods/
+.vscode/
