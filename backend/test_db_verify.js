@@ -1,14 +1,16 @@
 const sql = require('mssql');
 
+require('dotenv').config();
+
 const config = {
-    user: 'Navabharatha',
-    password: 'Nava@#12345',
-    server: 'navabharatha.database.windows.net',
-    database: 'navabharatha',
-    port: 1433,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    server: process.env.DB_SERVER,
+    database: process.env.DB_NAME,
+    port: parseInt(process.env.DB_PORT) || 1433,
     options: {
-        encrypt: true,
-        trustServerCertificate: false // Azure generally has valid certs, but if this fails we can try true
+        encrypt: process.env.DB_ENCRYPT === 'true',
+        trustServerCertificate: true
     }
 };
 
