@@ -87,10 +87,8 @@ export default function PatientDetailsScreen({ navigation, route }) {
             newErrors.phoneNumber = "Enter a valid 10-digit Indian mobile number.";
         }
 
-        // 5. Email: Lowercase, valid format. Note: We auto-convert to lowercase on input.
-        if (!email) {
-            newErrors.email = "Email is required.";
-        } else if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email)) {
+        // 5. Email: Optional, but validate format if provided
+        if (email && !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email)) {
             newErrors.email = "Enter a valid email address in lowercase.";
         }
 
@@ -115,14 +113,14 @@ export default function PatientDetailsScreen({ navigation, route }) {
     };
 
     const isFormValid = Object.keys(errors).length === 0 &&
-        fullName && age && gender && phoneNumber && email && relationship;
+        fullName && age && gender && phoneNumber && relationship;
 
     const handleContinue = async () => {
         if (!validate()) {
             Alert.alert('Invalid Details', 'Please correct the errors before proceeding.');
             // Mark all as touched to show errors
             setTouched({
-                fullName: true, age: true, gender: true, phoneNumber: true, email: true, relationship: true
+                fullName: true, age: true, gender: true, phoneNumber: true, relationship: true
             });
             return;
         }
@@ -131,26 +129,10 @@ export default function PatientDetailsScreen({ navigation, route }) {
         if (userData) {
             const isSameName = fullName.trim().toLowerCase() === userData.name?.trim().toLowerCase();
             const isSamePhone = phoneNumber.trim() === userData.phone?.trim();
-            const isSameEmail = email.trim().toLowerCase() === userData.email?.trim().toLowerCase();
 
-            // If ANY key identifier matches the user's own profile, block it.
-            // The requirement says: "diffrent name diffrent mobilenumber and email"
-            // We should enforce this strictly.
-            if (isSameName && isSamePhone && isSameEmail) {
-                Alert.alert('Invalid Details', 'You are booking for "Someone Else". Please do not use your own details. Use "Book for Myself" instead.');
-                return;
-            }
-
-            // Per user request: "must should be diffrent name diffrent mobilenumber and email"
-            // This might mean ALL must differ, or ANY. Usually it means "Don't just fill your own profile".
-            // Let's prevent using the User's Phone Number specifically as it's a unique ID.
+            // Prevent using the User's Phone Number specifically as it's a unique ID.
             if (isSamePhone) {
                 Alert.alert('Invalid Phone Number', 'You cannot use your own registered mobile number for a guest booking. Please provide the patient\'s mobile number.');
-                return;
-            }
-
-            if (isSameEmail) {
-                Alert.alert('Invalid Email', 'You cannot use your own registered email address for a guest booking. Please provide the patient\'s email address.');
                 return;
             }
         }
@@ -349,7 +331,7 @@ export default function PatientDetailsScreen({ navigation, route }) {
                         </View>
 
                         <View style={styles.formGroup}>
-                            <Text style={styles.label}>Email Address *</Text>
+                            <Text style={styles.label}>Email Address (Optional)</Text>
                             <TextInput
                                 style={[styles.input, touched.email && errors.email && styles.inputError]}
                                 placeholder="Enter patient's email"

@@ -61,15 +61,12 @@ export function DoctorAuthProvider({ children }) {
                 name: raw.FullName,
                 fullName: raw.FullName, // Dashboard expects fullName
                 phoneNumber: raw.PhoneNumber,
-                phoneNumber: raw.PhoneNumber,
                 email: raw.Email,
                 specialization: raw.Specialization,
                 licenseNumber: raw.LicenseNumber,
                 clinicName: raw.ClinicName,
                 clinicAddress: raw.ClinicAddress,
-
-                clinicAddress: raw.ClinicAddress,
-                profilePhotoUrl: raw.ProfilePhotoUrl, // Map from DB
+                profilePhotoUrl: raw.ProfilePhotoUrl || null, // Map from DB (validate in case null)
 
                 // Check API response casing (PascalCase from DB usually)
                 newBookings: raw.NewBookingsPref !== undefined ? raw.NewBookingsPref : true,
@@ -116,13 +113,12 @@ export function DoctorAuthProvider({ children }) {
                 name: raw.FullName,
                 fullName: raw.FullName, // Dashboard expects fullName
                 phoneNumber: raw.PhoneNumber,
-                phoneNumber: raw.PhoneNumber,
                 email: raw.Email,
                 specialization: raw.Specialization,
                 licenseNumber: raw.LicenseNumber,
                 clinicName: raw.ClinicName,
                 clinicAddress: raw.ClinicAddress,
-                profilePhotoUrl: raw.ProfilePhotoUrl, // Map from DB
+                profilePhotoUrl: raw.ProfilePhotoUrl || null, // Map from DB (validate in case null)
 
                 // Important IDs for Context usage
                 userId: raw.UserId,

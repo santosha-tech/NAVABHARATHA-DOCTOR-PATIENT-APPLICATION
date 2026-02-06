@@ -28,8 +28,6 @@ export const UserProvider = ({ children }) => {
         gender: '',
         language: 'English',
         isAuthenticated: false, // Added auth state
-        language: 'English',
-        isAuthenticated: false,
         delayNotices: true,      // Default true
         promotionalUpdates: false // Default false
     });

@@ -43,8 +43,8 @@ const LoginScreen = ({ navigation }) => {
                 console.log("Navigating to Dashboard");
 
                 // 🔥 Fix: Register Push Token AFTER Login Success
-                try {
-                    if (result.doctorId) {
+                if (result.doctorId) {
+                    try {
                         console.log("Starting Push Token Registration...");
                         const token = await registerForPushNotificationsAsync();
                         console.log("Push Token Generated:", token);
@@ -52,9 +52,14 @@ const LoginScreen = ({ navigation }) => {
                             await updateDoctorPushToken(result.doctorId, token, Platform.OS);
                             console.log("Push Token Sent to Backend");
                         }
+                    } catch (err) {
+                        console.error("Push Token Registration Failed:", err);
+                        Alert.alert(
+                            "Notification Setup Warning",
+                            "Notifications may not work properly. Please enable notification permissions in your device settings.",
+                            [{ text: "OK" }]
+                        );
                     }
-                } catch (err) {
-                    console.error("Push Token Error in LoginScreen:", err);
                 }
 
                 // FIX: Navigation is handled automatically by AppNavigator when 'doctor' state updates in Context
